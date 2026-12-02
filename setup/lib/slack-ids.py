@@ -46,7 +46,7 @@ T_RE = re.compile(r'^T[A-Z0-9]{6,15}$')
 C_RE = re.compile(r'^[CG][A-Z0-9]{6,15}$')
 U_RE = re.compile(r'^[UW][A-Z0-9]{6,15}$')
 REASON = re.compile(r'^[a-z][a-z-]{0,39}$')
-SECRETISH = re.compile(r'(?<![A-Za-z0-9])(?:xox[a-z]?-|xapp-|sk-)|[A-Za-z0-9+/=_-]{24,}', re.I)
+SECRETISH = re.compile(r'(?<![A-Za-z0-9])(?:xox[a-z]?-|xapp-|sk-)|[A-Za-z0-9+/=]{24,}', re.I)   # «-» and «_» are NOT in the run class: Slack channel names are made of them
 CTRL = re.compile(r'[\x00-\x1f\x7f-\x9f​-‏ -‮⁠-⁤﻿]')
 HIDDEN = '(이름 숨김)'
 MAX_NAME = 40

@@ -131,6 +131,11 @@ sc h6 "{\"lookChannel\":[$LC],\"readProfile\":[{\"state\":\"ok\",\"user\":\"$UU\
 wr h6 ids
 un="$(printf '%s' "$(line1)" | sed -n 's/.*user_name="\([^"]*\)".*/\1/p')"
 [ "$RC" = 0 ] && [ "${#un}" -le 40 ] && [ "${#un}" -ge 30 ] && ok "h a long name is cut to 40 characters (${#un})" || no "h6: len ${#un} · $OUT"
+for ch in "proj-marketing-2026-q4-launch" "very_long_channel_name_with_undersc_9"; do   # real channel names (lower case · digits · - · _) stay readable
+  sc h6b "{\"lookChannel\":[{\"state\":\"channel\",\"team\":\"$TT\",\"channel\":\"$CC\",\"channel_name\":\"$ch\"}],\"readProfile\":[$PR]}"
+  wr h6b ids
+  [ "$RC" = 0 ] && printf '%s' "$(line1)" | grep -q "channel_name=\"$ch\"" && ok "h a long channel name «$ch» (${#ch} characters, - and _) is NOT hidden" || no "h6b $ch: rc $RC · $OUT"
+done
 sc h7 "{\"lookChannel\":[$LC],\"readProfile\":[{\"state\":\"partial\",\"reason\":\"${XB}1234-5678\"}]}"
 wr h7 ids
 [ "$RC" = 3 ] && printf '%s' "$(line1)" | grep -q 'reason=bad-reason' && ok "h a reason that is not a plain word: replaced by «bad-reason»" || no "h7: rc $RC · $OUT"
