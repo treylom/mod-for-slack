@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# m6-sections.sh — the «나중에» columns (재경님 12-02 16:24~16:31 · 강의 5장에서 다시 정함):
+# m6-sections.sh — the «나중에» columns (주인 12-02 16:24~16:31 · 강의 5장에서 다시 정함):
 #   ① plan.py --intro NAME for every column: three fixed lines (header · 왜 · 안 하면) · unknown name → rc 2
 #   ② install.sh --section keeps the same name list as plan.py SECTIONS · unknown name → rc 2 before anything else
 #   ③ the fourth group all «나중에 / 계정 기본값» + «봇은 나중에» (one blank lead seat · Slack · 하위 · 라우터 kept) +

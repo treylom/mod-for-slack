@@ -7,7 +7,7 @@
   python3 -I plan.py --intro NAME             the fixed three lines shown before a wizard column is asked again on its own
                                               («--section NAME» / «--resume»): what it decides · why · if left alone → rc 0 · unknown NAME → rc 2
   python3 -I plan.py --lecture-skips           the fixed lines a 인프런 수강생 sees: which columns the lecture does later, and where
-  python3 -I plan.py FILE --start-line          the wizard's last line(s): how to start each bot after the install — 재경님 12-02 17:57
+  python3 -I plan.py FILE --start-line          the wizard's last line(s): how to start each bot after the install — 주인 12-02 17:57
                                               «새 tmux창 열거나 새 ubuntu창 열어서, lead 입력하기» (LEAD_START · one place) → rc 0 / 2
   python3 -I plan.py FILE --pending [--repo DIR]   the end screen's fixed list: columns left for later (pending · Slack not
                                               connected · no wiki) and columns left at the account default (effort · model),
@@ -117,7 +117,7 @@ SECTIONS = (
 SECTION_NAMES = tuple(s[0] for s in SECTIONS)
 # 수강생 = these columns are not asked at install: the lecture does them later. The places are the lecture plan's own names
 # (2026-11-30 plan · 0부·1부 cards = 5th draft · 4부 bot making = 잠정) — change them here only.
-# 재경님 12-02 17:57 «설치 마법사 마지막에 ‘새 tmux창 열거나 새 ubuntu창 열어서, lead 입력하기’라고 띄워 주세요» — his words
+# 주인 12-02 17:57 «설치 마법사 마지막에 ‘새 tmux창 열거나 새 ubuntu창 열어서, lead 입력하기’라고 띄워 주세요» — his words
 # (spacing only) · the one place: the end screen (--start-line), the 수강생 lines, the summary-table row and doctor.sh say it the same.
 # Why a NEW window: the wizard's own window is Claude Code (a bot name there is refused) and the bot-name alias loads in new shells.
 LEAD_START = '새 tmux 창을 열거나 새 Ubuntu 창을 열어서, {bot} 입력하기'

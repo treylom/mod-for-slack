@@ -93,8 +93,51 @@ def usage(msg):
     sys.exit(2)
 
 
+def is_wsl():
+    if os.environ.get('WSL_DISTRO_NAME'):
+        return True
+    try:
+        with open('/proc/version', encoding='utf-8', errors='replace') as f:
+            return 'microsoft' in f.read(4096).lower()
+    except OSError:
+        return False
+
+
+def windows_aside():
+    """WSL only (12-02 · not yet measured on a Windows PC): the Aside installed on the Windows side — aside.exe on the Windows
+    PATH that WSL appends to PATH, else the first «.exe» line of «cmd.exe /c where aside», turned into a /mnt/… path by wslpath.
+    It is run the same way as on Linux («aside.exe repl» over stdin/stdout · WSL runs Windows programs from Linux).
+    The CLI comes first: a Windows PC has the app «…\\Aside\\Application\\Aside.exe» AND the CLI «…\\Aside\\CLI\\current\\aside.exe»,
+    and both the WSL PATH lookup (NTFS ignores case) and «where» list the app first (measured 12-02 18:35 on the owner's PC) —
+    the app was never shown to take «repl», so a path with «\\CLI\\» wins and the first one found is only the fallback."""
+    cands = []
+    p = shutil.which('aside.exe')
+    if p:
+        cands.append(p)
+    cmd = shutil.which('cmd.exe') or '/mnt/c/Windows/System32/cmd.exe'
+    if not (p and '/cli/' in p.lower()) and os.path.isfile(cmd):
+        try:
+            r = subprocess.run([cmd, '/c', 'where', 'aside'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               cwd='/mnt/c' if os.path.isdir('/mnt/c') else None, timeout=10)
+            out = r.stdout.decode('utf-8', 'replace')
+        except (OSError, subprocess.TimeoutExpired):
+            out = ''
+        for line in out.splitlines():
+            w = line.strip()
+            if not w.lower().endswith('.exe'):
+                continue
+            try:
+                u = subprocess.run(['wslpath', '-u', w], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5).stdout.decode('utf-8', 'replace').strip()
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if u and os.path.isfile(u) and u not in cands:
+                cands.append(u)
+    cli = [c for c in cands if '/cli/' in c.lower()]
+    return (cli or cands or [None])[0]
+
+
 def find_aside():
-    p = os.environ.get('SLACKMOD_ASIDE') or shutil.which('aside')
+    p = os.environ.get('SLACKMOD_ASIDE') or shutil.which('aside') or (windows_aside() if is_wsl() else None)
     return p if p and os.path.isfile(p) and os.access(p, os.X_OK) else None
 
 
@@ -181,8 +224,9 @@ class Repl:
 
     def close(self):
         try:
-            self.p.stdin.write(b'exit\n')
-            self.p.stdin.flush()
+            if self.p.poll() is None:   # a session that already ended gets no «exit» (writing to it only leaves a traceback behind)
+                self.p.stdin.write(b'exit\n')
+                self.p.stdin.flush()
             self.p.stdin.close()
         except (BrokenPipeError, OSError):
             pass

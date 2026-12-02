@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # m6-message-link.sh — the shipped Slack rules (item 8 of discord-comms.md · claude-code · codex · general) tell a bot to link THE
-# MESSAGE, not the thread (재경님 12-02 18:47 «‘스레드’링크가 아니라, 해당 채널의 메시지 or 해당 채널의 마지막 메시지를 링크 걸도록»):
+# MESSAGE, not the thread (주인 12-02 18:47 «‘스레드’링크가 아니라, 해당 채널의 메시지 or 해당 채널의 마지막 메시지를 링크 걸도록»):
 #   ① all three files: the reply form «…/p<the reply's ts …>?thread_ts=<the thread's ts>&cid=<channel_id>» · «last message of that
 #      thread (or of the channel)» · «not the thread's first message»
 #   ② negative: the old «Opening or pointing to a thread = include its permalink» line is gone from all three

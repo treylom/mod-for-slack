@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# m6-solo-start.sh — Slack left for later (재경님 12-02 17:47 «alias로 ‘lead’는 켜지게 만들어 둬야 slackmod를 쓰죠»): a 수강생 install
+# m6-solo-start.sh — Slack left for later (주인 12-02 17:47 «alias로 ‘lead’는 켜지게 만들어 둬야 slackmod를 쓰죠»): a 수강생 install
 # (slack.enabled false · no token) → «slackmod start lead» = the bot window only, no Slack. Fake HOME (a space in its name) · a tmux
 # socket folder of its own (the real bots are never seen) · claude = a stand-in that records its arguments and waits.
 #   ① start: rc 0 · the «Slack 없이» line naming 강의 4부 «4-9» · tmux session lead with ONE window «main» (no bridge) · claude got no
@@ -38,7 +38,7 @@ json.dump(d, open(sys.argv[1], "w"))' "$T/s.json" "$2" "$3"
 # end screen says «새 창»), so the test server and its windows never carry them either
 SM() { OUT="$(env -u CLAUDECODE -u MODS_HARNESS_SESSION_ID HOME="$H" TMUX_TMPDIR="$T/ts" SLACKMOD_SCREEN_WAIT=0 SHELL=/bin/zsh PATH="$T/stub:$PATH" "$BASHX" "$H/.slackmod/bin/slackmod" "$@" 2>&1)"; RC=$?; }
 TM() { env -u CLAUDECODE -u MODS_HARNESS_SESSION_ID HOME="$H" TMUX_TMPDIR="$T/ts" tmux "$@" 2>/dev/null; }   # HOME: a server TM starts hands it to every new window
-S='새 tmux 창을 열거나 새 Ubuntu 창을 열어서, lead 입력하기'   # 재경님 12-02 17:57 (spacing only) — plan.py LEAD_START
+S='새 tmux 창을 열거나 새 Ubuntu 창을 열어서, lead 입력하기'   # 주인 12-02 17:57 (spacing only) — plan.py LEAD_START
 UENV=(env -u CLAUDECODE -u MODS_HARNESS_SESSION_ID -u TMUX -u TMUX_PANE TERM=xterm-256color SLACKMOD_SCREEN_WAIT=0 SHELL=/bin/zsh)
 waitfor() { # waitfor <tries of 0.5 s> <command…> → rc 0 once the command succeeds
   local n="$1" i=0; shift
@@ -66,7 +66,7 @@ SM start lead
 SM stop lead
 TM has-session -t "=lead" && no "① stop: session still there" || { printf '%s' "$OUT" | grep -q '^lead: 껐습니다' && ok "① stop: session gone" || no "① stop: $OUT"; }
 
-# ③ the end screen's words (재경님 12-02 17:57): one sentence, the same everywhere it is shown · the old «이 터미널에서» wording is gone
+# ③ the end screen's words (주인 12-02 17:57): one sentence, the same everywhere it is shown · the old «이 터미널에서» wording is gone
 PL="$SETUP_DIR/lib/plan.py"; SK="$SETUP_DIR/skills/mods-setup/SKILL.md"; DR="$SETUP_DIR/lib/doctor.sh"
 sl="$(python3 -I -B "$PL" "$H/.slackmod/setup.json" --start-line --home "$H" 2>&1)"; slrc=$?
 if [ $slrc -eq 0 ] && [ "$sl" = "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 없이 켜집니다" ] \

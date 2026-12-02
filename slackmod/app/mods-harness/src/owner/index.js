@@ -77,8 +77,10 @@ async function promiseVerdict($, s, tool, chatId, text, surface) {
 
 export function register(on, options) {
   // ① + ③ — 주인행 답(Slack·Discord)
+  // ① + ③ run in a child session too (a child that can post writes to the owner in its own thread — same promise check,
+  // same thread tag); ② below stays with the top-level session only (a child does not hold the owner's DM)
   on('tool.call', { tool: /^mcp__(?:slack-channel__reply|plugin_discord_discord__reply)$/ }, async ($, e, next) => {
-    if (!(await laneOn($))) return next(e)
+    if (!(await optedIn($))) return next(e)
     const s = await load($)
     if (!s.enabled || typeof e.text !== 'string') return next(e)
     const tool = String(e.tool || '')

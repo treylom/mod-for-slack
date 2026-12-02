@@ -27,7 +27,7 @@ clean_out() { if printf '%s' "$OUT" | grep -Eiq "$BAIT_RE"; then no "$1: output 
 line1() { printf '%s\n' "$OUT" | head -1; }
 nth() { printf '%s\n' "$OUT" | sed -n "${1}p"; }
 
-TT=T0AB12CD34; CC=C0AB12CD34; UU=U0AB12CD34
+TT=T0AB12CD34; CC=CXAB12CD34; UU=UXAB12CD34
 LC="{\"state\":\"channel\",\"team\":\"$TT\",\"channel\":\"$CC\",\"channel_name\":\"general\"}"
 PR="{\"state\":\"ok\",\"user\":\"$UU\",\"user_name\":\"Hong Gil-dong\"}"
 
@@ -54,7 +54,7 @@ wr c ids --wait 0
 [ "$RC" = 11 ] && [ "$(grep -c '^lookChannel' "$T/calls.log")" = 1 ] && grep -q '^lookChannel {waitMs: 0}$' "$T/calls.log" && ok "c --wait 0: one look statement with waitMs 0 · rc 11" || no "c wait0: rc $RC · $(calls)"
 
 # d. «not this channel»: --not C1 → the address bar changes to C2 later → C2 is returned
-C2=C0ZZ99YY88
+C2=CXZZ99YY88
 sc d "{\"lookChannel\":[{\"state\":\"waiting\",\"reason\":\"same-channel\"},{\"state\":\"waiting\",\"reason\":\"same-channel\"},{\"state\":\"channel\",\"team\":\"$TT\",\"channel\":\"$C2\",\"channel_name\":\"project\"}],\"readProfile\":[$PR]}"
 wr d ids --not "$CC" --wait 30
 [ "$RC" = 0 ] && printf '%s' "$(line1)" | grep -q "channel=$C2 " && ! printf '%s' "$OUT" | grep -q "channel=$CC" && grep -q "^define-ids o={\"notChannel\": \"$CC\"}$" "$T/calls.log" && ok "d --not C1: the driver is told «not C1» · the later C2 is returned · rc 0" || no "d not: rc $RC · $OUT · $(calls)"
@@ -66,29 +66,29 @@ wr d2 ids --not "$CC" --wait 3
 sc e1 "{\"lookChannel\":[$LC],\"readProfile\":[{\"state\":\"partial\",\"reason\":\"ambiguous-user\"}]}"
 wr e1 ids
 [ "$RC" = 3 ] && [ "$(line1)" = "SLACKMOD_IDS state=partial team=$TT channel=$CC channel_name=\"general\" reason=ambiguous-user" ] && ok "e two IDs in the profile panel (driver says ambiguous-user): rc 3 · channel kept · no user=" || no "e1: rc $RC · $OUT"
-sc e2 "{\"lookChannel\":[$LC],\"readProfile\":[{\"state\":\"ok\",\"user\":[\"U0AAAAAAAA1\",\"U0BBBBBBBB1\"],\"user_name\":\"x\"}]}"
+sc e2 "{\"lookChannel\":[$LC],\"readProfile\":[{\"state\":\"ok\",\"user\":[\"UXAAAAAAAA1\",\"UXBBBBBBBB1\"],\"user_name\":\"x\"}]}"
 wr e2 ids
 [ "$RC" = 3 ] && ! printf '%s' "$OUT" | grep -q 'user=' && printf '%s' "$(line1)" | grep -q 'reason=no-user' && ok "e a driver result that carries a LIST of IDs as «user»: dropped (rc 3 · no guessing)" || no "e2: rc $RC · $OUT"
-for bad in '"u0ab12cd34"' '"U1"' '"C0AB12CD34"' '"U0AB12CD34; rm -rf ~"' '123' 'null' '"U0AB 12CD34"'; do
+for bad in '"u0ab12cd34"' '"U1"' '"CXAB12CD34"' '"UXAB12CD34; rm -rf ~"' '123' 'null' '"U0AB 12CD34"'; do
   sc e3 "{\"lookChannel\":[$LC],\"readProfile\":[{\"state\":\"ok\",\"user\":$bad,\"user_name\":\"x\"}]}"
   wr e3 ids
   [ "$RC" = 3 ] && ! printf '%s' "$OUT" | grep -q 'user=' && ok "e user shaped «$(printf '%s' "$bad" | cut -c1-20)»: dropped → rc 3" || no "e3 $bad: rc $RC · $OUT"
 done
 
 # f. guests
-G2="{\"state\":\"ok\",\"guests\":[{\"id\":\"U0GUEST001\",\"name\":\"Kim Min\"},{\"id\":\"U0GUEST002\",\"name\":\"Lee Seo\"}],\"skipped\":0}"
+G2="{\"state\":\"ok\",\"guests\":[{\"id\":\"UXGUEST001\",\"name\":\"Kim Min\"},{\"id\":\"UXGUEST002\",\"name\":\"Lee Seo\"}],\"skipped\":0}"
 sc f2 "{\"lookChannel\":[$LC],\"readMembers\":[$G2]}"
 wr f2 guests --wait 5
-[ "$RC" = 0 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=ok n=2" ] && [ "$(nth 2)" = 'GUEST id=U0GUEST001 name="Kim Min"' ] && [ "$(nth 3)" = 'GUEST id=U0GUEST002 name="Lee Seo"' ] && ok "f guests, 2 rows: rc 0 · n=2 · one GUEST line each" || no "f2: rc $RC · $OUT"
+[ "$RC" = 0 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=ok n=2" ] && [ "$(nth 2)" = 'GUEST id=UXGUEST001 name="Kim Min"' ] && [ "$(nth 3)" = 'GUEST id=UXGUEST002 name="Lee Seo"' ] && ok "f guests, 2 rows: rc 0 · n=2 · one GUEST line each" || no "f2: rc $RC · $OUT"
 case "$(calls)" in 'define-ids o={}|lookChannel {waitMs: '*'}|readMembers|exit') ok "f guests: calls = define · lookChannel · readMembers · exit" ;; *) no "f calls: $(calls)" ;; esac
-sc f1 "{\"lookChannel\":[$LC],\"readMembers\":[{\"state\":\"ok\",\"guests\":[{\"id\":\"U0GUEST001\",\"name\":\"Kim Min\"}],\"skipped\":0}]}"
+sc f1 "{\"lookChannel\":[$LC],\"readMembers\":[{\"state\":\"ok\",\"guests\":[{\"id\":\"UXGUEST001\",\"name\":\"Kim Min\"}],\"skipped\":0}]}"
 wr f1 guests
-[ "$RC" = 0 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=ok n=1" ] && [ "$(nth 2)" = 'GUEST id=U0GUEST001 name="Kim Min"' ] && ok "f guests, 1 row: rc 0 · n=1" || no "f1: rc $RC · $OUT"
-wr f2 guests --owner U0GUEST001 --channel "$CC"
-[ "$RC" = 0 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=ok n=1" ] && ! printf '%s' "$OUT" | grep -q 'U0GUEST001' && grep -q "^define-ids o={\"onlyChannel\": \"$CC\"}$" "$T/calls.log" && ok "f --owner leaves the owner out · --channel is passed to the driver" || no "f owner: rc $RC · $OUT · $(calls)"
-sc f3 "{\"lookChannel\":[$LC],\"readMembers\":[{\"state\":\"ok\",\"guests\":[{\"id\":\"U0GUEST001\",\"name\":\"A\"},{\"id\":\"U0GUEST001\",\"name\":\"A again\"},{\"id\":\"bad id\",\"name\":\"B\"},{\"id\":\"C0CHANNEL01\",\"name\":\"C\"},\"junk\",{\"id\":\"U0GUEST003\"}],\"skipped\":1}]}"
+[ "$RC" = 0 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=ok n=1" ] && [ "$(nth 2)" = 'GUEST id=UXGUEST001 name="Kim Min"' ] && ok "f guests, 1 row: rc 0 · n=1" || no "f1: rc $RC · $OUT"
+wr f2 guests --owner UXGUEST001 --channel "$CC"
+[ "$RC" = 0 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=ok n=1" ] && ! printf '%s' "$OUT" | grep -q 'UXGUEST001' && grep -q "^define-ids o={\"onlyChannel\": \"$CC\"}$" "$T/calls.log" && ok "f --owner leaves the owner out · --channel is passed to the driver" || no "f owner: rc $RC · $OUT · $(calls)"
+sc f3 "{\"lookChannel\":[$LC],\"readMembers\":[{\"state\":\"ok\",\"guests\":[{\"id\":\"UXGUEST001\",\"name\":\"A\"},{\"id\":\"UXGUEST001\",\"name\":\"A again\"},{\"id\":\"bad id\",\"name\":\"B\"},{\"id\":\"CXCHANNEL01\",\"name\":\"C\"},\"junk\",{\"id\":\"UXGUEST003\"}],\"skipped\":1}]}"
 wr f3 guests
-[ "$RC" = 3 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=partial n=2 reason=rows-skipped" ] && [ "$(nth 2)" = 'GUEST id=U0GUEST001 name="A"' ] && [ "$(nth 3)" = 'GUEST id=U0GUEST003' ] && ok "f rows with bad IDs / duplicates / skipped rows: kept the 2 good ones once · rc 3 · partial" || no "f3: rc $RC · $OUT"
+[ "$RC" = 3 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=partial n=2 reason=rows-skipped" ] && [ "$(nth 2)" = 'GUEST id=UXGUEST001 name="A"' ] && [ "$(nth 3)" = 'GUEST id=UXGUEST003' ] && ok "f rows with bad IDs / duplicates / skipped rows: kept the 2 good ones once · rc 3 · partial" || no "f3: rc $RC · $OUT"
 sc f4 "{\"lookChannel\":[$LC],\"readMembers\":[{\"state\":\"fallback\",\"reason\":\"no-members-button\"}]}"
 wr f4 guests
 [ "$RC" = 12 ] && [ "$(nth 1)" = "SLACKMOD_GUESTS state=fallback n=0 reason=no-members-button" ] && ok "f list not opened: rc 12 · n=0" || no "f4: rc $RC · $OUT"
@@ -147,9 +147,9 @@ clean_out "h8"
 sc h9 "{\"lookChannel\":[{\"state\":\"channel\",\"team\":\"$TT\",\"channel\":\"$CC\",\"channel_name\":\"   \"}],\"readProfile\":[{\"state\":\"ok\",\"user\":\"$UU\"}]}"
 wr h9 ids
 [ "$RC" = 0 ] && [ "$(line1)" = "SLACKMOD_IDS state=ok team=$TT channel=$CC user=$UU" ] && ok "h empty names are left out" || no "h9: rc $RC · $OUT"
-sc h10 "{\"lookChannel\":[$LC],\"readMembers\":[{\"state\":\"ok\",\"guests\":[{\"id\":\"U0GUEST001\",\"name\":\"${XB}1234567890-abcdefghij\"},{\"id\":\"U0GUEST002\",\"name\":\"x\\\" id=U0EVIL0001\"}],\"skipped\":0}]}"
+sc h10 "{\"lookChannel\":[$LC],\"readMembers\":[{\"state\":\"ok\",\"guests\":[{\"id\":\"UXGUEST001\",\"name\":\"${XB}1234567890-abcdefghij\"},{\"id\":\"UXGUEST002\",\"name\":\"x\\\" id=UXEVIL0001\"}],\"skipped\":0}]}"
 wr h10 guests
-[ "$RC" = 0 ] && [ "$(nth 2)" = 'GUEST id=U0GUEST001 name="(이름 숨김)"' ] && [ "$(nth 3)" = 'GUEST id=U0GUEST002 name="x idU0EVIL0001"' ] && ok "h guest names: secret-shaped hidden · quote and «=» removed (one id= per line)" || no "h10: rc $RC · $OUT"
+[ "$RC" = 0 ] && [ "$(nth 2)" = 'GUEST id=UXGUEST001 name="(이름 숨김)"' ] && [ "$(nth 3)" = 'GUEST id=UXGUEST002 name="x idUXEVIL0001"' ] && ok "h guest names: secret-shaped hidden · quote and «=» removed (one id= per line)" || no "h10: rc $RC · $OUT"
 clean_out "h10"
 
 # i. runner · odd results · usage
@@ -172,7 +172,7 @@ wr i4 ids --wait 2
 sc i5 '{"lookChannel":["FORGED_ONLY"]}'
 wr i5 ids --wait 2
 [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -q 'reason=no-result' && ok "i result lines without this run's marker are ignored" || no "i5: rc $RC · $OUT"
-for args in 'bogus' 'ids --wait abc' 'ids --wait 99999' 'ids --not' 'ids --not c0ab12cd34' 'ids --not U0AB12CD34' 'ids --channel C0AB12CD34' 'guests --not C0AB12CD34' 'guests --owner C0AB12CD34' 'guests --channel U0AB12CD34' 'ids --wait 1 --x'; do
+for args in 'bogus' 'ids --wait abc' 'ids --wait 99999' 'ids --not' 'ids --not c0ab12cd34' 'ids --not UXAB12CD34' 'ids --channel CXAB12CD34' 'guests --not CXAB12CD34' 'guests --owner CXAB12CD34' 'guests --channel UXAB12CD34' 'ids --wait 1 --x'; do
   OUT="$(SLACKMOD_ASIDE="$T/bin/aside" FAKE_ASIDE_SCENARIO="$T/sc-a.json" python3 -I "$IDS" $args 2>&1)"; RC=$?
   [ "$RC" = 2 ] && ok "i usage «$args» → rc 2" || no "i usage $args → rc $RC"
 done

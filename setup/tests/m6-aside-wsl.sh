@@ -9,7 +9,7 @@
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
 T="$(mk_tmp m6-asw)"; trap 'rm -rf "$T"' EXIT
-C="$T/c"; APPD="$C/Users/u/AppData/Local/Aside/Application"; CLID="$C/Users/u/AppData/Local/Aside/CLI/current"
+C="$T/c"; APPD="$C/Profiles/u/AppData/Local/Aside/Application"; CLID="$C/Profiles/u/AppData/Local/Aside/CLI/current"
 mkdir -p "$APPD" "$CLID" "$T/bin" "$T/empty"
 printf '#!/bin/sh\nexit 0\n' > "$APPD/aside.exe"; printf '#!/bin/sh\nexit 0\n' > "$CLID/aside.exe"; chmod 755 "$APPD/aside.exe" "$CLID/aside.exe"
 cat > "$T/bin/wslpath" <<SH
@@ -26,7 +26,7 @@ pick() { # pick <PATH> → what windows_aside() returns
 s = importlib.util.spec_from_file_location("saa", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print(m.windows_aside())' "$SETUP_DIR/lib/slack-app-auto.py" 2>&1
 }
-WAPP='C:\Users\u\AppData\Local\Aside\Application\aside.exe'; WCLI='C:\Users\u\AppData\Local\Aside\CLI\current\aside.exe'
+WAPP='C:\Profiles\u\AppData\Local\Aside\Application\aside.exe'; WCLI='C:\Profiles\u\AppData\Local\Aside\CLI\current\aside.exe'
 SYS=/usr/bin:/bin
 
 mkcmd "$WAPP" "$WCLI"
@@ -35,7 +35,7 @@ r="$(pick "$T/bin:$APPD:$SYS")"
 mkcmd "$WCLI"
 r="$(pick "$T/bin:$SYS")"
 [ "$r" = "$CLID/aside.exe" ] && ok "② «where» = CLI only → the CLI" || no "② got [$r]"
-rm -rf "$C/Users/u/AppData/Local/Aside/CLI"; mkcmd "$WAPP"
+rm -rf "$C/Profiles/u/AppData/Local/Aside/CLI"; mkcmd "$WAPP"
 r="$(pick "$T/bin:$APPD:$SYS")"
 [ "$r" = "$APPD/aside.exe" ] && ok "③ negative: app only → the app (fallback as before)" || no "③ got [$r]"
 mkcmd 'INFO: Could not find files for the given pattern(s).'

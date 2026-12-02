@@ -12,9 +12,9 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'lib', 'slack-ids-driver.
 let fails = 0, passes = 0;
 const ok = (c, m) => { if (c) { passes++; console.log('PASS ' + m); } else { fails++; console.log('FAIL ' + m); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const T = 'T0AB12CD34', C1 = 'C0AB12CD34', C2 = 'C0ZZ99YY88';
+const T = 'T0AB12CD34', C1 = 'CXAB12CD34', C2 = 'CXZZ99YY88';
 const FORBID = /localStorage|sessionStorage|cookie|indexedDB|clipboard|localConfig/;   // may never appear in a function sent to the page
-const BAITS = ['U0BAITOUT01', 'U0BAITOUT02', 'U0BAITDLG03', 'U0BAITCFG01', 'C0BAITCFG01', 'C0BAITHDR99', 'C0BAITTXT01', 'T0BAITCFG01', 'BAIT'];
+const BAITS = ['UXBAITOUT01', 'UXBAITOUT02', 'UXBAITDLG03', 'UXBAITCFG01', 'CXBAITCFG01', 'CXBAITHDR99', 'CXBAITTXT01', 'T0BAITCFG01', 'BAIT'];
 
 const TEXT = {
   en: { user: 'User menu: Hong', view: 'View profile', copy: 'Copy member ID', out: 'Sign out', dlg: 'Profile', name: 'Hong Gil-dong',
@@ -25,24 +25,24 @@ const TEXT = {
 function pageHtml(mode, team, chan) {
   const t = TEXT[mode === 'ko' ? 'ko' : 'en'];
   const avatar = mode === 'nobtn' ? '' : '<button id="av" aria-label="' + t.user + '">H</button>' + (mode === 'twobtn' ? '<button aria-label="' + t.user + ' (2)">H2</button>' : '');
-  const second = mode === 'dup' ? '<p>Manager: U0OTHER0002</p>' : '';
-  const idline = mode === 'noid' ? '<p>No member id shown here</p>' : '<p>Member ID <span>U0OWNER001</span></p>';
+  const second = mode === 'dup' ? '<p>Manager: UXOTHER0002</p>' : '';
+  const idline = mode === 'noid' ? '<p>No member id shown here</p>' : '<p>Member ID <span>UXOWNER001</span></p>';
   return `<!doctype html><meta charset=utf-8><title>fake slack</title>
 <style>[hidden]{display:none!important} #pf,#md,#pref,#menu{border:1px solid #999;padding:8px;margin:6px} li div{display:block}</style>
 <body>
-<header><h1 data-qa="channel_name">general</h1><span>C0BAITHDR99</span> ${avatar}
+<header><h1 data-qa="channel_name">general</h1><span>CXBAITHDR99</span> ${avatar}
   <button id="mb" aria-label="${t.members}">3</button></header>
-<main>Channel text: C0BAITTXT01 · see <a href="/team/U0BAITOUT02">someone</a></main>
-<aside id="side">Member ID: U0BAITOUT01 · <a href="/team/U0BAITOUT02">x</a></aside>
-<div id="pref" role="dialog" aria-label="Preferences">Preferences · Member ID U0BAITDLG03 (this dialog is not a profile)</div>
+<main>Channel text: CXBAITTXT01 · see <a href="/team/UXBAITOUT02">someone</a></main>
+<aside id="side">Member ID: UXBAITOUT01 · <a href="/team/UXBAITOUT02">x</a></aside>
+<div id="pref" role="dialog" aria-label="Preferences">Preferences · Member ID UXBAITDLG03 (this dialog is not a profile)</div>
 <div id="menu" role="menu" hidden><button role="menuitem" id="view">${t.view}</button><button role="menuitem" id="copy">${t.copy}</button><button role="menuitem">${t.out}</button></div>
 <div id="pf" role="dialog" aria-label="${t.dlg}" ${mode === 'open' ? '' : 'hidden'}><h2>${t.name}</h2>${idline}${second}</div>
 <div id="md" role="dialog" aria-label="${t.mdlg}" hidden><ul>
-  <li><div><a href="https://tofu.slack.com/team/U0GUEST001">Kim Min</a></div><div>Guest</div></li>
-  <li><div>Lee Seo</div><div>U0GUEST002</div></li>
-  <li><div>Dup Row</div><div>U0DUPROW001 <a href="/team/U0DUPROW002">x</a></div></li>
+  <li><div><a href="https://example.slack.com/team/UXGUEST001">Kim Min</a></div><div>Guest</div></li>
+  <li><div>Lee Seo</div><div>UXGUEST002</div></li>
+  <li><div>Dup Row</div><div>UXDUPROW001 <a href="/team/UXDUPROW002">x</a></div></li>
   <li><div>No Id</div></li>
-  <li data-member-id="U0GUEST004"><div>Park Ji</div></li>
+  <li data-member-id="UXGUEST004"><div>Park Ji</div></li>
 </ul></div>
 <script>
  var q = new URLSearchParams(location.search), m = q.get('m') || 'ok';
@@ -63,8 +63,8 @@ const SIGNIN = '<!doctype html><meta charset=utf-8><title>sign in</title><a href
 function initScript() {
   try {
     const xc = 'xo' + 'xc-', XD = 'xo' + 'xd-';
-    localStorage.setItem('localConfig_v2', JSON.stringify({ teams: { T0BAITCFG01: { id: 'T0BAITCFG01', token: xc + '1-BAITBAITBAIT', user_id: 'U0BAITCFG01', channel: 'C0BAITCFG01' } } }));
-    sessionStorage.setItem('k', 'U0BAITCFG01');
+    localStorage.setItem('localConfig_v2', JSON.stringify({ teams: { T0BAITCFG01: { id: 'T0BAITCFG01', token: xc + '1-BAITBAITBAIT', user_id: 'UXBAITCFG01', channel: 'CXBAITCFG01' } } }));
+    sessionStorage.setItem('k', 'UXBAITCFG01');
     document.cookie = 'd=' + XD + 'BAITBAITBAIT; path=/';
   } catch (e) { /* about:blank etc. */ }
   const real = { ls: window.localStorage, ss: window.sessionStorage }, acc = [];
@@ -158,7 +158,7 @@ function recorder(page, rec) {
   const results = [r];
   r = await s.D.readProfile(s.io, {});
   results.push(r);
-  ok(r.state === 'ok' && r.user === 'U0OWNER001' && r.user_name === 'Hong Gil-dong', '1 readProfile: the ID + display name from inside the profile panel the driver opened (' + JSON.stringify(r) + ')');
+  ok(r.state === 'ok' && r.user === 'UXOWNER001' && r.user_name === 'Hong Gil-dong', '1 readProfile: the ID + display name from inside the profile panel the driver opened (' + JSON.stringify(r) + ')');
   noBait(r, '1 readProfile');
   ok(!('channel' in r) && Object.keys(r).every(k => ['state', 'user', 'user_name'].includes(k)), '1 readProfile: only state · user · user_name leave the page');
   ok((await s.state.raw.evaluate(() => window.__clicks)).join('|') === 'User menu: Hong|view', '1 the only clicks: the profile control and «View profile» (' + (await s.state.raw.evaluate(() => window.__clicks)).join('|') + ')');
@@ -171,13 +171,13 @@ function recorder(page, rec) {
   s = await scenario('ko');
   r = await s.D.lookChannel(s.io, { waitMs: 8000 });
   const r2 = await s.D.readProfile(s.io, {});
-  ok(r.state === 'channel' && r2.state === 'ok' && r2.user === 'U0OWNER001' && r2.user_name === '홍길동', '1b Korean UI names (사용자 메뉴 · 프로필 보기 · 프로필): same result (' + JSON.stringify(r2) + ')');
+  ok(r.state === 'channel' && r2.state === 'ok' && r2.user === 'UXOWNER001' && r2.user_name === '홍길동', '1b Korean UI names (사용자 메뉴 · 프로필 보기 · 프로필): same result (' + JSON.stringify(r2) + ')');
   await fence(s.state, '1b', 1);
 
   // ── 2. the channel is the ADDRESS BAR, never page text ──
   s = await scenario('ok');
   r = await s.D.lookChannel(s.io, { waitMs: 8000 });
-  ok(r.channel === C1 && r.channel !== 'C0BAITHDR99' && r.channel !== 'C0BAITTXT01', '2 header / body text holding other C… IDs does not change the channel');
+  ok(r.channel === C1 && r.channel !== 'CXBAITHDR99' && r.channel !== 'CXBAITTXT01', '2 header / body text holding other C… IDs does not change the channel');
   const cl = await s.D.lookChannel(s.io, { waitMs: 0 });
   ok(cl.state === 'channel' && cl.channel === C1 && s.state.opened === 1, '2 a second look reuses the same tab (still 1 opened)');
 
@@ -234,7 +234,7 @@ function recorder(page, rec) {
   await s.D.lookChannel(s.io, { waitMs: 8000 });
   r = await s.D.readMembers(s.io, {});
   const ids = (r.guests || []).map(g => g.id + ':' + g.name).join(',');
-  ok(r.state === 'ok' && ids === 'U0GUEST001:Kim Min,U0GUEST002:Lee Seo,U0GUEST004:Park Ji' && r.skipped === 2, '6 member rows: ID from a link / from text / from data-member-id · the row with two IDs and the row with none skipped (' + ids + ' · skipped ' + r.skipped + ')');
+  ok(r.state === 'ok' && ids === 'UXGUEST001:Kim Min,UXGUEST002:Lee Seo,UXGUEST004:Park Ji' && r.skipped === 2, '6 member rows: ID from a link / from text / from data-member-id · the row with two IDs and the row with none skipped (' + ids + ' · skipped ' + r.skipped + ')');
   noBait(r, '6 members');
   ok(JSON.stringify(r).indexOf('U0DUPROW') < 0, '6 the two-ID row contributes no ID at all');
   await fence(s.state, '6', 1);
@@ -250,8 +250,8 @@ function recorder(page, rec) {
   ok(['Copy member ID', '멤버 ID 복사', 'Sign out', '로그아웃', 'Preferences', 'Edit profile'].every(t => deny.test(t)) && !['View profile', '프로필 보기', 'View all members of this channel'].some(t => deny.test(t)), '7 DENY refuses copy / sign-out / settings / edit names and lets the three clicks through');
   const w = D0._test.where;
   const at = u => w({ url: () => u }).at;
-  ok(at('https://app.slack.com/client/T0AB12CD34/C0AB12CD34') === 'channel' && at('https://app.slack.com/client/T0AB12CD34/C0AB12CD34/thread/x') === 'channel' && at('https://app.slack.com/client/T0AB12CD34/D0AB12CD34') === 'client'
-    && at('https://app.slack.com/client') === 'client' && at('https://evil.example/client/T0AB12CD34/C0AB12CD34') === 'off-site' && at('https://app.slack.com.evil.example/client/T0AB12CD34/C0AB12CD34') === 'off-site'
+  ok(at('https://app.slack.com/client/T0AB12CD34/CXAB12CD34') === 'channel' && at('https://app.slack.com/client/T0AB12CD34/CXAB12CD34/thread/x') === 'channel' && at('https://app.slack.com/client/T0AB12CD34/DXAB12CD34') === 'client'
+    && at('https://app.slack.com/client') === 'client' && at('https://evil.example/client/T0AB12CD34/CXAB12CD34') === 'off-site' && at('https://app.slack.com.evil.example/client/T0AB12CD34/CXAB12CD34') === 'off-site'
     && at('https://slack.com/get-started') === 'login' && at('https://x.slack.com/ssb/redirect') === 'other-slack' && at('not a url') === 'other', '7 where(): the address bar is read only on app.slack.com (look-alike hosts · DMs · other pages are not a channel)');
 
   // ── 8. negative control: a driver that DOES read the storage must be caught by this very test ──
@@ -269,7 +269,7 @@ function recorder(page, rec) {
   await s.D.lookChannel(s.io, { waitMs: 8000 });
   await s.D.readProfile(s.io, {});
   ok(patched2 !== SRC && s.state.rec.page.includes('keyboard'), '8 negative control 2: a driver that touches the keyboard is caught by the page-method allowlist');
-  const patched3 = SRC.replace("await f.loc.first().click();", "await f.loc.first().click(); await S.page.goto('https://app.slack.com/client/T0AB12CD34/C0AB12CD34?m=ok');");
+  const patched3 = SRC.replace("await f.loc.first().click();", "await f.loc.first().click(); await S.page.goto('https://app.slack.com/client/T0AB12CD34/CXAB12CD34?m=ok');");
   s = await scenario('ok', patched3);
   await s.D.lookChannel(s.io, { waitMs: 8000 });
   await s.D.readProfile(s.io, {});

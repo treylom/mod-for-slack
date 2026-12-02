@@ -50,7 +50,7 @@ H="$T/home G nohome"; mkdir -p "$H/work/app/.git" "$H/practice-vault-start"
 python3 -I "$PJ" --root "$H/work" --depth 2 > "$T/out.json" 2> "$T/err"; RC=$?; got="$(rows "$T/out.json")"
 [ $RC -eq 0 ] && [ "$got" = "app:-" ] && ok "G no --home → no lecture folders (the old call shape)" || no "G rc=$RC got=$got"
 
-# ── --check: the path the person typed (재경님 12-02 16:20 «타이핑 하라고») ──
+# ── --check: the path the person typed (주인 12-02 16:20 «타이핑 하라고») ──
 H="$T/home K check"; mkdir -p "$H/practice-vault-start/notes" "$H/code app/src" "$H/vault/.obsidian"
 for i in $(seq 1 23); do : > "$H/practice-vault-start/notes/n$i.md"; done
 : > "$H/code app/README.md"; : > "$H/vault/a.md"; : > "$H/a file.txt"; mkdir -p "$H/practice-vault-start/.hidden"; : > "$H/practice-vault-start/.hidden/x.md"
@@ -72,8 +72,8 @@ chk '~/a file.txt'
 [ $RC -eq 3 ] && printf '%s' "$OUT" | grep -q '^폴더가 아니라 파일입니다' && ok "check a file → rc 3 «폴더가 아니라 파일입니다»" || no "check file rc=$RC out=$OUT"
 chk '~'
 [ $RC -eq 3 ] && printf '%s' "$OUT" | grep -q '^홈 폴더나 맨 위 폴더 전체는 이을 수 없습니다' && ok "check ~ (home itself) → rc 3" || no "check home rc=$RC out=$OUT"
-chk 'C:\Users\me\My Notes'
-[ $RC -eq 3 ] && printf '%s' "$OUT" | grep -q ': /mnt/c/Users/me/My Notes$' && ok "check Windows path → read as /mnt/c/Users/me/My Notes (missing here → rc 3)" || no "check windows rc=$RC out=$OUT"
+chk 'C:\Data\me\My Notes'
+[ $RC -eq 3 ] && printf '%s' "$OUT" | grep -q ': /mnt/c/Data/me/My Notes$' && ok "check Windows path → read as /mnt/c/Data/me/My Notes (missing here → rc 3)" || no "check windows rc=$RC out=$OUT"
 chk ''
 [ $RC -eq 3 ] && printf '%s' "$OUT" | grep -q '^경로가 비었습니다' && ok "check empty → rc 3 «경로가 비었습니다»" || no "check empty rc=$RC out=$OUT"
 mkdir -p "$T/real target"; ln -s "$T/real target" "$H/linked"

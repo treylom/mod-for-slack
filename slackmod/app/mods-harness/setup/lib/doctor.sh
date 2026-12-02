@@ -98,7 +98,8 @@ try:
 except Exception: sys.exit(0)
 if not isinstance(d, dict): sys.exit(0)
 s = d.get("slack")
-print("slack=" + ("off" if isinstance(s, dict) and s.get("enabled") is False else "on"))
+lec = d.get("lecture")
+print("slack=" + ("off" if isinstance(s, dict) and s.get("enabled") is False else "on") + (" lecture" if isinstance(lec, dict) and lec.get("student") is True else ""))
 for b in (d.get("bots") if isinstance(d.get("bots"), list) else []):
     if isinstance(b, dict) and isinstance(b.get("name"), str):
         pd = b.get("persona_dir") if isinstance(b.get("persona_dir"), str) else ""
@@ -109,6 +110,8 @@ SETUP_INFO=""
 [ -n "$PY" ] && [ -f "$ROOT/setup.json" ] && SETUP_INFO="$("$PY" -I -B -c "$PY_SETUP" "$ROOT/setup.json" 2>/dev/null)"
 SLACK_OFF=0
 case "$SETUP_INFO" in slack=off*) SLACK_OFF=1 ;; esac
+LECTURE=0   # 인프런 강의 수강생 판: Slack 은 강의 4부에서 잇는다 — 안 이은 것은 실패가 아니라 «4부에서 함»
+case "$SETUP_INFO" in "slack=off lecture"*) LECTURE=1 ;; esac
 setup_field() { # setup_field <bot> <2|3> → persona_dir or source of that bot from setup.json
   printf '%s\n' "$SETUP_INFO" | awk -F'\t' -v b="$1" -v c="$2" '$1 == b { print $c; exit }'
 }
@@ -198,6 +201,7 @@ why_skip() { # why_skip <번호> <칸 이름> [slack] — prints the 건너뜀/�
     else cell 건너뜀 "[$n] $what: 봇이 0개(빈 판 — 설치만 한 상태)" "봇을 만들려면 마법사의 봇 칸 다시(/mods-setup:setup --section bots)"; fi
     return 0
   fi
+  if [ "$needslack" = slack ] && [ "$SLACK_OFF" = 1 ] && [ "$LECTURE" = 1 ]; then cell 건너뜀 "[$n] $what: 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 함(수강생 판 · 지금은 Slack 을 잇지 않음 — 새 tmux 창을 열거나 새 Ubuntu 창을 열어서, lead 입력하기 = Slack 없이 켜짐)" "4부에서: bash install.sh --section slack"; return 0; fi
   if [ "$needslack" = slack ] && [ "$SLACK_OFF" = 1 ]; then cell 건너뜀 "[$n] $what: Slack 연결을 건너뛰기로 골랐음" "Slack 을 쓰려면 마법사의 Slack 칸 다시(/mods-setup:setup --section slack)"; return 0; fi
   return 1
 }

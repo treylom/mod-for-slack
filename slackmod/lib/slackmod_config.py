@@ -751,10 +751,15 @@ def plan(cfg, root, py, node, claude, sh, pass_sha, starter_template=None):
             },
             'ui': {'system_name': 'mod-for-slack', 'about': ABOUT},
         }
-        # the 3rd-message nudge asks the owner to reply «하위로», but a hand-off needs session.child_mcp_config (children
-        # post in the thread through it) and the kit writes none → without it the nudge is turned off (handoff.nudge_at 0)
-        if not harness['session'].get('child_mcp_config'):
-            harness['session']['handoff'] = {'nudge_at': 0}
+        # a bot joined to Slack: its 하위 sessions post their result in their own thread through the kit's send-only server
+        # (app/mods-harness/src/session/child-slack-mcp.mjs — never a receiver at the bridge · the file names the bridge folder
+        # only, no token) · «Slack 나중에» (no channel) = no child MCP file, the same harness.json bytes as before
+        slack_on = s.get('enabled', True) is not False and bool(channel_ids)
+        if slack_on:
+            harness['session']['child_mcp_config'] = bd + '/child-mcp.json'
+        # the 3rd-message nudge asks the owner to reply «하위로» (a hand-off) — the kit keeps it off in both cases (handoff.nudge_at 0):
+        # a child that can post does not turn the nudge on by itself
+        harness['session']['handoff'] = {'nudge_at': 0}
         # 10-26 wizard «하위 세션 쓰기 = 끔» → no child tools in the bot's session (src/session core DEFAULTS children) · on = no key
         if cfg.get('children') is False:
             harness['session']['children'] = False
@@ -813,6 +818,14 @@ def plan(cfg, root, py, node, claude, sh, pass_sha, starter_template=None):
         ] + extra_launch + [''])
         files.append({'path': bd + '/harness.json', 'mode': '644', 'content': json.dumps(harness, indent=2, ensure_ascii=False) + '\n'})
         files.append({'path': bd + '/mcp.json', 'mode': '644', 'content': json.dumps(mcp, indent=2) + '\n'})
+        if slack_on:
+            # env = the bridge folder + the owner's Slack user id (a question in a channel thread mentions the owner) · no token
+            cenv = {'CLAUDE_CHANNEL_SLACK_DIR': bd + '/slack'}
+            if owner:
+                cenv['MH_CHILD_SLACK_OWNER'] = owner
+            child_mcp = {'mcpServers': {'slack-channel': {'command': node, 'args': [app + '/mods-harness/src/session/child-slack-mcp.mjs'],
+                                                      'env': cenv}}}
+            files.append({'path': bd + '/child-mcp.json', 'mode': '644', 'content': json.dumps(child_mcp, indent=2) + '\n'})
         files.append({'path': bd + '/launch.sh', 'mode': '600', 'content': launch})   # owner-only: bin/slackmod sources it, nothing else reads it
         # wizard columns that really change the bot folder (merged into what is there · nothing written when nothing changes):
         #  wiki → <work_dir>/.claude/settings.json permissions.additionalDirectories · browser playwright → <work_dir>/.mcp.json

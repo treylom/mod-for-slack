@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# m6-lecture.sh — «인프런 강의 수강생이신가요?» (재경님 12-02 16:49): 예 = the lecture-later columns are not asked, one lead bot.
+# m6-lecture.sh — «인프런 강의 수강생이신가요?» (주인 12-02 16:49): 예 = the lecture-later columns are not asked, one lead bot.
 #   ① plan.py --lecture-skips: the fixed lines (10 columns · Slack · 하위 세션 · 라우터 = 4부 «4-9» · the rename line)
 #   ② a 수강생 setup.json as the wizard writes it → plan rc 0 · normalize keeps lecture.student · install.sh --plan in a fake HOME
-#      rc 0 · lead only · no Slack (재경님 17:12 «Slack연결은 4부에요. 수강생들은.») · no starter notes folder · --pending names
+#      rc 0 · lead only · no Slack (주인 17:12 «Slack연결은 4부에요. 수강생들은.») · no starter notes folder · --pending names
 #      the lecture part per line · doctor: every Slack cell = 건너뜀 «강의 4부 «4-9 …»에서 함» (no 실패 from Slack)
 #   ③ 아니오 path: a setup.json without «lecture» normalizes without it (the old file shape) · lecture.student not a bool → rc 2
 #   ④ SKILL.md: 0-0 is the first question when started with no arguments · its two answers word for word

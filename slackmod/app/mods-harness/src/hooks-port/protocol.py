@@ -106,7 +106,17 @@ def permit_path(cfg, session, event, launch_session=None):
 # fails closed (deny + ALARM); an allowlist would silently ignore a new executed field.
 SENDMESSAGE_OBSERVABLE = ('type', 'recipient', 'recipient_kind', 'content', 'request_id', 'approve')
 
+# ToolSearch's schema is {query, max_results: optional().default(5)} (2.1.318). The mods tool.call side sees
+# the model's raw input; the native PreToolUse side sees it after the schema default is filled in. Dumped on
+# the live copy 12-02 (one call, both sides): issue keys [query], consume keys [max_results, query] with
+# max_results=5, and the consume input minus max_results hashed to the permit's inputHash exactly — no other
+# key differs. So 116/116 ToolSearch calls made without max_results in the 2.1.318 bot sessions were denied
+# permit-binding-mismatch. Same shape as SendMessage above: a strip list, so a new key still fails closed.
+TOOLSEARCH_DEFAULTED = ('max_results',)
+
 def bound_input(tool_name, tool_input):
+    if tool_name == 'ToolSearch' and isinstance(tool_input, dict):
+        return {k: v for k, v in tool_input.items() if k not in TOOLSEARCH_DEFAULTED}
     if tool_name != 'SendMessage' or not isinstance(tool_input, dict): return tool_input
     if 'to' not in tool_input or not ('message' in tool_input or 'notify_when_idle' in tool_input): return tool_input
     if not any(k in tool_input for k in SENDMESSAGE_OBSERVABLE): return tool_input

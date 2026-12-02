@@ -33,7 +33,11 @@ if [ -n "$ANSWERS" ]; then
   ANSWERS="$(cd "$(dirname "$ANSWERS")" && pwd -P)/$(basename "$ANSWERS")"
 fi
 if [ "$RESUME" = 1 ] && { [ -n "$ANSWERS" ] || [ -n "$SECTION" ]; }; then echo "--resume 은 --answers · --section 과 같이 쓰지 않습니다" >&2; exit 2; fi
-if [ -n "$SECTION" ] && ! printf '%s' "$SECTION" | grep -qE '^[a-z][a-z0-9-]*$'; then echo "--section 이름은 소문자로 시작, 소문자·숫자·- 만: $SECTION" >&2; exit 2; fi
+# the same names as setup/lib/plan.py SECTIONS (setup/tests/m6-sections.sh compares the two lists)
+SECTIONS="history mux slack wiki mcp codex doctor browser memory children router recommend projects effort models work bots"
+if [ -n "$SECTION" ]; then
+  case " $SECTIONS " in *" $SECTION "*) ;; *) echo "모르는 칸 이름: $SECTION — 쓸 수 있는 이름: $SECTIONS" >&2; exit 2 ;; esac
+fi
 
 # ── 바탕 점검 ────────────────────────────────────────────────────────────────────────────────────────────────────────
 OS="$(uname -s)"

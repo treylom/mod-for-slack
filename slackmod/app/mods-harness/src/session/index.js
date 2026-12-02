@@ -26,6 +26,9 @@ import {
 // 10-20 패널 ✕ (봇 하위 세션): the panel's order — own import line
 import { panelCloseCheck, panelOrderCheck, panelPressProject, hiddenProjectsPath, parseHidden, hideProject, panelParentNotice } from './core.js'
 import { BOARD_OFF, autoBoardRoom, autoBoardPlaces, BOARD_LINK } from './core.js' // 10-20 R4: the consult board off (no board_root) — not «no room»
+// 12-02 session tree: a 하위 with live 하위 is held · 3rd live child of one project = review line · plan-first words — own import line
+import { liveChildIds, treeReview, treeReasonOf, treeReviewLines, holdForChildren, busyForSpawn, TREE_PLAN_TEXT } from './lib/tree.js'
+import { placeFor, placedThreads, placedLeadLine, placedReplyLine, LEAD_TYPE, sweepsRow, treeReviewRefusal, viaMe } from './lib/tree.js'   // 2-F B: place under the project's lead
 // 10-20 searchflow server for typed children (내부 작업 기록) — own import line
 import { childMcpPaths, searchflowWatched, hasSearchflowServer, reportNotice, SEARCHFLOW_MISSING_LINE } from './core.js'
 import { CLOSE_ID, sendChildCheck, parentMessageText, parentMessageReceipt } from './core.js' // 10-21 send_to_child
@@ -330,12 +333,14 @@ async function spawnChild($, e) {
   if (!me.bot) return { result: 'spawn_child refused: bot identity unknown (set MODS_HARNESS_BOT or session.identity_env in config)', isError: true }
   // F1: a grandchild works only under its parent's own thread (omitted = inherit · a different one = refused)
   const isChild = myRole === 'child' || me.role === 'child' || me.depth >= 1
-  const th = spawnThreadFor(isChild, me.get(ROLE_ENV.thread), e.channel, e.thread_ts)
+  // 2-F: a 하위 may also work in a thread where its parent placed a child under it (the job came in there)
+  const placedTh = isChild ? placedThreads(await allRows($, cfg.registry_dir), me.id) : null
+  const th = spawnThreadFor(isChild, me.get(ROLE_ENV.thread), e.channel, e.thread_ts, placedTh)
   if (th.error) return { result: `spawn_child refused: ${th.error}`, isError: true }
   const input = {
     task: e.task, channel: th.channel, thread_ts: th.thread_ts,
     permalink: e.permalink, model: e.model, effort: e.effort, project: e.project, type: e.type, persistent: e.persistent,
-    reason: e.reason, long_project: e.long_project,
+    reason: e.reason, long_project: e.long_project, tree_reason: e.tree_reason,
   }
   const errs = validateSpawn(input, { defaultEffort: cfg.default_effort })
   if (errs.length) return { result: `spawn_child refused: ${errs.join('; ')}`, isError: true }
@@ -347,11 +352,21 @@ async function spawnChild($, e) {
   const labels = plan.labels
   // F3: one live child of this session per thread (a second one would leave the thread's messages to nobody)
   const rowsNow = await allRows($, cfg.registry_dir)
-  const busy = liveOnThread(rowsNow, me.id, input.channel, input.thread_ts)
+  // 12-02 tree: a 하위 may run several of its own children in its one thread (2+ there = its messages stay with it · dispatchPlan)
+  const sharing = isChild ? liveOnThread(rowsNow, me.id, input.channel, input.thread_ts) : null
+  const busy = busyForSpawn(liveOnThread(rowsNow, me.id, input.channel, input.thread_ts), isChild)
   if (busy) return { result: `spawn_child refused: ${busy.id} is already working in ${input.channel}/${input.thread_ts} — wait for its report or close it first (close_child ${busy.id})`, isError: true }
+  const treeReason = treeReasonOf(input.tree_reason)
+  // 2-F B: the project's live lead session (my own child) takes the new child — unless I am a 하위, the thread is the owner's
+  // handed-off one, the new child is a lead itself, or tree_reason says why it stays here
+  const place = placeFor({ rows: rowsNow, me, project: labels.project, type: labels.type, isChild, treeReason, maxDepth: MAX_DEPTH })
+  const lead = place ? place.lead : null
+  const review = lead ? null : treeReview(rowsNow, me.id, labels.project, me.depth)   // 12-02 ③: warning (TREE_REVIEW_MODE)
+  const sendBack = treeReason || (labels.type && labels.type.trim() === LEAD_TYPE) ? null : treeReviewRefusal(review)   // ⓓ off by default
+  if (sendBack) return { result: `spawn_child refused: ${sendBack}`, isError: true }
   const home = (await $.env.get('HOME')) || ''
   const host = await measureHost($, home)
-  const block = spawnBlock(me.depth, host, cfg)
+  const block = spawnBlock(lead ? Number(lead.depth) : me.depth, host, cfg)
   if (block) return { result: `spawn_child refused: ${block}`, isError: true }
   // 10-25 창 어댑터: the window tool around this session — tmux (as before) · herdr (a tab in this workspace) · refused
   const win = pickBackend(me.get, cfg.window_backend)
@@ -376,8 +391,9 @@ async function spawnChild($, e) {
   const effortAsked = input.effort || cfg.default_effort
   const capped = capChildEffort(effortAsked, input.long_project, cfg.child_effort_cap)   // 10-24: after validateSpawn (persistent+max reason rule reads the raw ask)
   const effort = capped.effort
-  const depth = me.depth + 1
-  const parentName = me.id
+  const depth = (lead ? Number(lead.depth) : me.depth) + 1   // 2-F: under the lead = one below it
+  const parentName = lead ? lead.id : me.id
+  const parentId = lead ? lead.id : me.id
   const runDir = `${cfg.run_dir}/${id}`
   await privateDir($, cfg.run_dir)   // the run folder itself too, not only its per-child folders (smoke 10-17: run was 755)
   await privateDir($, runDir)
@@ -406,16 +422,18 @@ async function spawnChild($, e) {
   }
   const persistent = input.persistent === true
   await writeAtomic($, contractPath, contractText({
-    parentName, parentId: me.id, channel: input.channel, threadTs: input.thread_ts, permalink: input.permalink,
+    parentName, parentId, channel: input.channel, threadTs: input.thread_ts, permalink: input.permalink,
+    lead: labels.type === LEAD_TYPE, placedBy: lead ? me.id : null,   // 2-F: two lines only when set (other contracts byte for byte)
     task: input.task, extra: cfg.contract_extra, resultPath, canSpawn: depth < MAX_DEPTH, project: labels.project, type: labels.type,
     endRule: plan.handoff ? handoffRuleText(cfg) : endRuleText(cfg, persistent),      // a handed-off thread wins over persistent
     searchflow: sfWatched ? (sfServer ? 'attached' : 'missing') : null,
     earlier: earlierChildrenText(earlierChildren(rowsNow, me.id, input.channel, input.thread_ts, 2)),   // K6 B
     jevRoute: Boolean(cfg.jev_route && cfg.jev_route.mode !== 'off'),   // 10-26: the routed-message line (same gate as not_mine)
+    childPost: await childrenCanPost($, cfg, handoffConfig(cfg)),   // child posts its result in its own thread (send-only server)
   }))
   if (!cfg.child_mcp_config) await writeAtomic($, mcpPath, JSON.stringify({ mcpServers: {} }) + '\n')
 
-  const env = buildChildEnv(cfg, me.get, { childId: id, parentId: me.id, channel: input.channel, threadTs: input.thread_ts, bot: me.bot, sessionUuid, depth })
+  const env = buildChildEnv(cfg, me.get, { childId: id, parentId, channel: input.channel, threadTs: input.thread_ts, bot: me.bot, sessionUuid, depth })
   // Secret env (갈래 계약 ②): values go through stdin into a 0600 file in a 0700 dir; argv/registry/logs carry names and the path only.
   const secret = secretEnvFile(cfg, me.get)
   let secretPath = null
@@ -432,7 +450,7 @@ async function spawnChild($, e) {
   const window = shown
   // registry row first (status=starting); the child flips it to running at its own session.start
   const row = registryEntry({
-    id, name: id, bot: me.bot, role: 'child', parentId: me.id, sessionName: shown, sessionUuid, depth, resultPath,
+    id, name: id, bot: me.bot, role: 'child', parentId, sessionName: shown, sessionUuid, depth, resultPath,
     tmux: win.name === TMUX_NAME ? { session: here.session, window, target: `${here.session}:${window}` } : null,
     thread: { channel: input.channel, ts: input.thread_ts, permalink: input.permalink || null },
     model, effort, task: input.task.slice(0, 200), secretEnvNames: secret.names, now, status: 'starting',
@@ -446,6 +464,8 @@ async function spawnChild($, e) {
   if (capped.lowered) row.effort_lowered = capped.lowered
   if (input.long_project === true) row.long_project = true
   if (typeof input.reason === 'string' && input.reason.trim()) row.reason = input.reason.trim()   // 10-20: why this effort (persistent+max needs it)
+  if (review || treeReason) row.tree_review = { siblings: review ? review.ids : [], reason: treeReason, ...(review && !treeReason ? { no_reason: true } : {}) }   // 12-02 ③ · ⓓ countable
+  if (lead) row.placed_by = me.id   // 2-F: I took the job (its thread's messages come through me) · parent = the lead
   if (sfWatched) row.searchflow_server = sfServer   // false = report_to_parent puts the missing-server line first
   if (mcpPaths.length > 1) row.mcp_configs = mcpPaths
   if (plan.handoff) row.handoff = plan.handoff   // 10-19 E: the owner's thread — core handoffVerdict decides its end
@@ -479,12 +499,18 @@ async function spawnChild($, e) {
     await writeAtomic($, `${cfg.registry_dir}/${id}.json`, JSON.stringify(row, null, 2) + '\n')
     return { result: `spawn_child failed: ${opened.why}`, isError: true }
   }
+  // 2-F: the lead hears of its new child once (as its parent's message) — best effort; the reply says if it did not
+  let leadTold = null
+  if (lead) {
+    try { const t = await $.session.send({ to: { sessionId: lead.session_uuid }, text: placedLeadLine(me.id, id, labels.project, input.channel, input.thread_ts) }); leadTold = Boolean(t && t.isDelivered) } catch (err) { leadTold = false }
+  }
   let after = []
   try { after = await spawnAfter($, cfg, me, input, plan, id) } catch (err) { after = [`hand-off/link lines: ${String((err && err.message) || err).slice(0, 160)}`] }
   return { result: [
     `child started: ${id} (depth ${depth})${shown !== id ? ` · shown as ${shown} (window · session name)` : ''}`,
     opened.line,
-    `thread: ${input.channel}/${input.thread_ts} — new messages in this thread now go to the child, not to you`,
+    sharing ? `thread: ${input.channel}/${input.thread_ts} — ${sharing.id} works here too, so new messages in this thread stay with you (send_to_child to pass them on)`
+      : `thread: ${input.channel}/${input.thread_ts} — new messages in this thread now go to the child, not to you`,
     `project: ${labels.project || '(none)'}${plan.source && plan.source !== 'given' ? ' (from ' + plan.source + ')' : ''}`,
     ...(capped.lowered ? [`effort lowered ${capped.lowered.from} → ${capped.lowered.to} — xhigh/max are for a project of 2–3+ days only (set long_project: true); otherwise ${capped.lowered.to} at most`] : []),
     ...after,
@@ -493,6 +519,8 @@ async function spawnChild($, e) {
       : persistent ? 'end: persistent — only close_child ends it' : `end: ${endRuleText(cfg, false).replace(/^- /, '') || 'no automatic close (rules off)'}`,
     `host: free ${host.freePct}% · pressure ${host.level != null ? 'level ' + host.level : host.psi != null ? 'psi ' + host.psi : 'n/a'} · disk ${host.diskGb}GB · swap ${host.swapMb}MB`,
     ...spawnWarnings(host, cfg),
+    ...treeReviewLines(review, treeReason),
+    ...(lead ? [placedReplyLine(lead, labels.project) + (leadTold ? '' : ` — the lead was NOT told (send_to_child ${lead.id} one line)`)] : []),
     ...[emptyProjectWarning(labels.project, cfg.projects)].filter(Boolean),
     ...mcpWarn,
   ].join('\n') }
@@ -711,8 +739,7 @@ async function sweepChildren($) {
     const me = await selfInfo($, cfg)
     if (!me.id) return
     try { await handBackEnded($, cfg, me) } catch (err) { /* next minute */ }    // 10-19 E: a handed-off child that ended by itself
-    const kids = (await allRows($, cfg.registry_dir)).filter((r) => r && r.role === 'child' && r.parent_id === me.id &&
-      (r.status === 'running' || r.status === 'starting'))
+    const kids = (await allRows($, cfg.registry_dir)).filter((r) => sweepsRow(r, me.id))   // ⓒ thread duty: placed handed-off rows = the caller's
     if (!kids.length) return
     const alertsPath = `${cfg.state_dir}/${safeName(me.id)}.child-idle-alerts.json`
     const alerts = (await readEntry($, alertsPath)) || {}
@@ -720,7 +747,13 @@ async function sweepChildren($) {
     for (const row of kids) {
       const live = await readEntry($, `${cfg.live_dir}/${safeName(row.id)}.json`)
       const threadMs = row.thread ? Number(threadEntry(threads, threadKeyOf(row.thread.channel, row.thread.ts)).last_msg_at) : NaN
-      const v = childEndVerdict(row, live, Date.now(), cfg, alerts[row.id], await transcriptMs($, row.session_uuid), threadMs)
+      let v = childEndVerdict(row, live, Date.now(), cfg, alerts[row.id], await transcriptMs($, row.session_uuid), threadMs)
+      // 12-02 ①: a 하위 whose own 하위 still run (row + live record) is not closed — their reports must reach it, the session right above
+      if (v.action === 'close') {
+        const grand = []
+        for (const id of liveChildIds(await allRows($, cfg.registry_dir), row.id)) if (await readEntry($, `${cfg.live_dir}/${safeName(id)}.json`)) grand.push(id)
+        v = holdForChildren(v, grand)
+      }
       if (v.action === 'close') {
         const r = await endChild($, cfg, me, row.id, v.reason, v.unfinished)
         if (!r.why && v.reason === 'handoff-quiet') {
@@ -1296,7 +1329,7 @@ export function register(on, options) {
             'session in a tmux window, or a herdr tab when this session runs in herdr (a separate session, not a subagent). The child has the same bot identity and mods, no Slack ' +
             'connection, may use subagents, and reports back to you once with a one-line summary and one result file. While it ' +
             'runs, new messages in its thread go to it directly. Refused when the host is short of memory or disk, or when one of ' +
-            'your children already works in that thread, or when project is not in the configured project list (the refusal lists them). ' +
+            'your children already works in that thread (a child may run several of its own children in its one thread), or when project is not in the configured project list (the refusal lists them). ' +
             'A child is closed automatically after its report and a quiet spell, or after a long idle spell with no report; ' +
             'persistent: true = only close_child ends it. ' +
             'A standing child at effort max (persistent: true with effort max, given or default) is refused without reason ' +
@@ -1304,6 +1337,7 @@ export function register(on, options) {
             'Split work: long back-and-forth with a person (an interview, a run of questions to the owner) and orchestration ' +
             '(merging results, ordering, collecting) go to different sessions — never one session doing both; the interactive ' +
             'one waits on a person, so open it with persistent: true and close_child it when the conversation ends. ' +
+            TREE_PLAN_TEXT + ' ' +
             'Effort = how long the work runs: low for a lookup, medium for ordinary work, high for a big job done within a day; ' +
             'xhigh/max only for a project of 2–3+ days — set long_project: true, otherwise an effort above high is lowered to high and the reply says so. Model: leave it out for the configured default; pick a small model (e.g. sonnet) only for plain lookups. ' +
             'Inputs: task (one paragraph), channel id and thread_ts (a child omits them — its grandchild works in its own thread only), optional permalink, model, effort, project, type, persistent, reason.',
@@ -1320,6 +1354,7 @@ export function register(on, options) {
               project: { type: 'string', description: 'Project this work belongs to, one short label (optional; default = your own project).' },
               type: { type: 'string', description: 'Kind of work, one short label such as research, build, review, meeting, ops (optional).' },
               persistent: { type: 'boolean', description: 'true = a standing child: no automatic close and no idle alert; only close_child ends it (optional).' },
+              tree_reason: { type: 'string', description: 'One line: why this job is not grouped under one lead session — give it when the reply shows a tree review (3rd live child of one project), or to keep a child under you while the project has a lead session; recorded on the row (optional).' },
               reason: { type: 'string', description: 'One line: why this child needs its effort. Required (12+ characters) when persistent is true and effort is max (given, or the configured default); optional otherwise.' },
             },
             required: ['task'],
@@ -1381,7 +1416,7 @@ export function register(on, options) {
         const c = await $.tool.register({
           name: TOOL_REPORT,
           description: 'Send your one final report to your direct parent session: summary = one line, result_path = the one result ' +
-            'file named in your contract. Call once, when done or blocked.',
+            'file named in your contract. Call once, when the task ends (done · stopped · failed · timed out) — a question or a blocker is not the end.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -1928,7 +1963,7 @@ async function handBackEnded($, cfg, me) {
   const owed = Object.entries(st).filter(([, e]) => e && typeof e.handed === 'string')
   for (const [key, e] of owed) {
     const row = await readEntry($, `${cfg.registry_dir}/${safeName(e.handed)}.json`)
-    if (!row || row.parent_id !== me.id || !row.handoff || !row.thread || threadKeyOf(row.thread.channel, row.thread.ts) !== key) continue
+    if (!row || !viaMe(row, me.id) || !row.handoff || !row.thread || threadKeyOf(row.thread.channel, row.thread.ts) !== key) continue   // ⓒ placed too
     if (row.status !== 'ended' && row.status !== 'failed') continue
     const hb = await handBack($, cfg, me, row, row.ended_reason || 'ended-by-itself')
     if (!hb.ok) await tellParentSelf($, `[child ${childShown(row)}] its handed-off thread's sub-session ended by itself. Post this one line in that thread as is (direct post failed: ${hb.why}): ${hb.line}`)
