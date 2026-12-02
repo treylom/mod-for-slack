@@ -10,6 +10,8 @@ takes the next result (the last one repeats). A result is a JSON object, or one 
   "KEYS_WRONG"  → the same, sealed with other pads (the wizard must refuse to save)
   "KEYS_GOOD_DIAG" → KEYS_GOOD plus a diagnosis «diag» (Install App page loads as «age=status» words)
   "SILENT"      → no result line at all · "DIE" → the process ends
+The slack-ids.py driver is answered the same way: calls «lookChannel» · «readProfile» · «readMembers» (the log line carries the per-call
+options, e.g. «lookChannel {waitMs: 3000}») and the define line is logged as «define-ids o=<options>».
 Every answer also prints noise lines with bait text (an e-mail, token-shaped words) that the wizard must never repeat.
 The log gets one line per statement: the call name (or «define»), and «pads=2» when the define line carried two pads.
 """
@@ -49,22 +51,28 @@ for line in sys.stdin:
     if line == 'exit':
         log('exit')
         break
-    if 'SLACKMOD_APP_READY' in line:
+    rm = re.search(r'console\.log\("(SLACKMOD_(?:APP|IDS)_READY)"\)$', line)
+    if rm:
+        ready_word = rm.group(1)
         m = re.search(r'var __o = (\{.*\}); console\.log', line)
         o = json.loads(m.group(1)) if m else {}
         if o.get('padApp'):
             pads['app'], pads['bot'] = o['padApp'], o['padBot']
-        log('define pads=%d keys=%s name=%s' % (len(pads), o.get('keys'), o.get('appName')))
+        if ready_word == 'SLACKMOD_IDS_READY':
+            log('define-ids o=%s' % json.dumps(o, sort_keys=True))   # the slack-ids.py driver (no pads · its own options)
+        else:
+            log('define pads=%d keys=%s name=%s' % (len(pads), o.get('keys'), o.get('appName')))
         if SC.get('ready', True):
-            out('noise ' + 'xo' + 'xb-NOISEBAITNOISEBAIT0000000\nSLACKMOD_APP_READY\n[ok | 1ms]\nrepl > ')
+            out('noise ' + 'xo' + 'xb-NOISEBAITNOISEBAIT0000000\n' + ready_word + '\n[ok | 1ms]\nrepl > ')
         else:
             out('Error: not signed in\n[error | 1ms]\nrepl > ')
         continue
     m = re.search(r'__sm\.(\w+)\(', line)
     name = m.group(1) if m else '?'
-    tm = re.search(r'console\.log\("(SLACKMOD_APP_RESULT_[0-9a-f]+) "', line)
+    tm = re.search(r'console\.log\("(SLACKMOD_(?:APP|IDS)_RESULT_[0-9a-f]+) "', line)
     tag = tm.group(1) if tm else 'NO-TAG'
-    log(name)
+    em = re.search(r'Object\.assign\(\{\}, __o, (\{[^}]*\})\)', line)   # slack-ids.py passes the per-call options here
+    log(name + (' ' + em.group(1) if em else ''))
     seq = SC.get(name) or [{'state': 'fallback', 'reason': 'unscripted'}]
     r = seq.pop(0) if len(seq) > 1 else seq[0]
     if r == 'DIE':

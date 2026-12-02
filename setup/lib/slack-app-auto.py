@@ -219,8 +219,9 @@ class Repl:
 
     def close(self):
         try:
-            self.p.stdin.write(b'exit\n')
-            self.p.stdin.flush()
+            if self.p.poll() is None:   # a session that already ended gets no «exit» (writing to it only leaves a traceback behind)
+                self.p.stdin.write(b'exit\n')
+                self.p.stdin.flush()
             self.p.stdin.close()
         except (BrokenPipeError, OSError):
             pass
