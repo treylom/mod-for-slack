@@ -7,6 +7,7 @@
 #   slackmod stop <봇|all>              봇 끄기 (그 봇의 하위 세션 창도 같이 닫힘 · herdr 작업공간도)
 #   slackmod status                     봇마다 켜짐 · 다리 · 토큰 · 하위 창 수
 #   slackmod set-token <봇>             Slack 토큰 2개 입력(화면에 안 보임 · 0600 파일에만)
+#   (Slack 을 «나중에»로 둔 설치 = config slack.enabled false · 토큰 없는 봇은 Slack 없이 봇 창 하나로 켜짐 · 이 터미널에서 대화)
 #   slackmod set-judge-key <봇>         하위 라우터의 동봉 판정기 키 입력(화면에 안 보임 · 봇 slack 폴더의 route-judge.key 0600 파일에만 · 봇 환경엔 안 들어감)
 #   slackmod check-windows              WSL 에서 Windows 쪽 Slack 다리가 켜져 있는지 확인(같은 앱 두 곳 = 메시지 갈림)
 #   slackmod attach <봇>                그 봇 화면으로 들어가기 (나오기 = Ctrl+b 뗀 뒤 d)
@@ -249,11 +250,34 @@ check_windows() { # rc 0 = 안 보임 · 1 = 보임 · 2 = 확인 못 함 / WSL 
   return 0
 }
 
+slack_later() { # rc 0 = this install left Slack for later (config.json slack.enabled false) — set at install, never guessed
+  "$PY" -I -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.get("slack") if isinstance(d, dict) else None; sys.exit(0 if isinstance(s, dict) and s.get("enabled") is False else 1)' "$ROOT/config.json" 2>/dev/null
+}
+lecture_student() { "$PY" -I -c 'import json,sys; d=json.load(open(sys.argv[1])); l=d.get("lecture") if isinstance(d, dict) else None; sys.exit(0 if isinstance(l, dict) and l.get("student") is True else 1)' "$ROOT/setup.json" 2>/dev/null; }
+solo_line() { # the one line shown when a bot starts without Slack
+  if lecture_student; then echo "$1: Slack 에 잇기 전이라 이 창에서만 대화합니다 — Slack 은 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 잇습니다"
+  else echo "$1: Slack 에 잇기 전이라 이 창에서만 대화합니다 — Slack 잇기: 설치 킷 폴더에서 bash install.sh --section slack"; fi
+}
+start_solo() { # Slack left for later and no token: the bot window only (tmux · no bridge, no Slack channel, no Slack MCP)
+  local bot="$1"
+  command -v tmux >/dev/null 2>&1 || RC=10 die "$bot: tmux 가 없습니다 — 맥: brew install tmux · 우분투·WSL: sudo apt-get install -y tmux"
+  if tmux has-session -t "=$bot" 2>/dev/null; then echo "$bot: 이미 켜져 있습니다 · 보기: tmux attach -t $bot"; return 0; fi
+  [ -d "$SM_WORK_DIR" ] || RC=8 die "$bot: 작업 폴더가 없습니다: $SM_WORK_DIR"
+  tmux new-session -d -s "$bot" -n main -c "$SM_WORK_DIR" "$(sq "$SELF") _run-main $(sq "$bot") solo" || RC=9 die "$bot: tmux 세션을 못 만듦"
+  solo_line "$bot"
+  echo "$bot: 켜졌습니다(Slack 없이) · 보기: tmux attach -t $bot"
+  first_screens "$bot"
+}
+
 start_one() {
   local bot="$1" force="$2" backend="${3:-tmux}" st app other
   load "$bot"
   st="$("${CFG[@]}" env-status --file "$SM_SLACK_DIR/.env")"
-  case "$st" in *missing*) RC=5 die "$bot: Slack 토큰이 아직 없습니다 → slackmod set-token $bot" ;; esac
+  case "$st" in *missing*)
+    # Slack left for later at install (the wizard's «Slack 은 나중에» · 수강생 = 강의 4부): start without Slack. Slack was chosen
+    # but a token is missing: stop as before — never start quietly without Slack then.
+    if slack_later; then start_solo "$bot"; return $?; fi
+    RC=5 die "$bot: Slack 토큰이 아직 없습니다 → slackmod set-token $bot" ;; esac
   app="$("${CFG[@]}" app-id --file "$SM_SLACK_DIR/.env")"
   for other in $(bots); do
     [ "$other" = "$bot" ] && continue
@@ -277,7 +301,7 @@ start_one() {
   fi
   [ -d "$SM_WORK_DIR" ] || RC=8 die "$bot: 작업 폴더가 없습니다: $SM_WORK_DIR"
   clear_dead_bridge_files
-  tmux new-session -d -s "$bot" -n bridge -c "$SM_SLACK_DIR" "$SELF _run-bridge $bot" || RC=9 die "$bot: tmux 세션을 못 만듦"
+  tmux new-session -d -s "$bot" -n bridge -c "$SM_SLACK_DIR" "$(sq "$SELF") _run-bridge $(sq "$bot")" || RC=9 die "$bot: tmux 세션을 못 만듦"
   local i=0
   while [ ! -S "$SM_SLACK_DIR/primary.sock" ] && [ $i -lt 30 ]; do sleep 0.5; i=$((i + 1)); done
   if [ ! -S "$SM_SLACK_DIR/primary.sock" ]; then
@@ -285,7 +309,7 @@ start_one() {
     tail -5 "$SM_SLACK_DIR/server.log" 2>/dev/null | sed 's/^/    /'
     echo "  (창 보기: tmux attach -t $bot · 창 bridge)"
   fi
-  tmux new-window -d -t "=$bot:" -n main -c "$SM_WORK_DIR" "$SELF _run-main $bot" || RC=9 die "$bot: 봇 창을 못 만듦"
+  tmux new-window -d -t "=$bot:" -n main -c "$SM_WORK_DIR" "$(sq "$SELF") _run-main $(sq "$bot")" || RC=9 die "$bot: 봇 창을 못 만듦"
   tmux select-window -t "=$bot:main"   # -d above left «bridge» current — a plain attach would show the bridge log, not the bot
   echo "$bot: 켜졌습니다 · 보기: tmux attach -t $bot (창 main)"
   first_screens "$bot"
@@ -366,10 +390,15 @@ print_main() { # the launch line, without starting anything (the built-in env va
   [ -z "$names" ] || printf '# extra env, names only (values are not shown):%s\n' "$names"
 }
 
-main_args() { # main_args <session uuid> → args array
-  args=(--session-id "$1" --plugin-dir "$SM_PLUGIN_DIR" --mcp-config "$SM_MCP_CONFIG"
-        --settings '{"crossSessionInbound":"accept"}'
-        --dangerously-load-development-channels server:slack-channel)
+main_args() { # main_args <session uuid> [solo] → args array (solo = no Slack: no Slack MCP · no Slack channel)
+  if [ "${2:-}" = solo ]; then
+    args=(--session-id "$1" --plugin-dir "$SM_PLUGIN_DIR" --settings '{"crossSessionInbound":"accept"}')
+    [ -n "${SM_EXTRA_CHANNELS:-}" ] && args+=(--dangerously-load-development-channels)
+  else
+    args=(--session-id "$1" --plugin-dir "$SM_PLUGIN_DIR" --mcp-config "$SM_MCP_CONFIG"
+          --settings '{"crossSessionInbound":"accept"}'
+          --dangerously-load-development-channels server:slack-channel)
+  fi
   # more development channels this bot loads (config bots[].extra_channels → SM_EXTRA_CHANNELS · each word has no shell-special characters)
   local w; for w in ${SM_EXTRA_CHANNELS:-}; do args+=("$w"); done
   args+=(--append-system-prompt-file "$SM_CONTRACT")
@@ -404,7 +433,8 @@ run_main() {
   cd "$SM_WORK_DIR" || exit 1
   # crossSessionInbound accept = the bot takes its sub-sessions' reports (report_to_parent → session.send). The harness
   # gives sub-sessions the same setting (core.js spawn argv); a fresh account must not depend on a default here.
-  main_args "$sid"
+  main_args "$sid" "${2:-}"
+  [ "${2:-}" = solo ] && solo_line "$1"
   "$SM_CLAUDE" "${args[@]}"
   echo "[slackmod] $1 봇이 꺼졌습니다. 다시 켜기: slackmod stop $1 ; slackmod start $1"
   exec "${SHELL:-bash}"
@@ -420,13 +450,14 @@ status() {
     up=꺼짐; kids=0
     if tmux has-session -t "=$bot" 2>/dev/null; then
       up=켜짐
+      tmux list-windows -t "=$bot" -F '#{window_name}' 2>/dev/null | grep -qx bridge || up='켜짐(Slack 없이)'
       kids="$(tmux list-windows -t "=$bot" -F '#{window_name}' 2>/dev/null | grep -cv -e '^bridge$' -e '^main$' || true)"
     elif have_herdr; then
       hws="$(herdr_ws "$bot" 2>/dev/null)" || hws=""
       if [ -n "$hws" ]; then up=켜짐; kids="$(herdr_kids "$hws")"; fi
     fi
     sock=없음; [ -S "$sd/primary.sock" ] && sock=있음
-    [ "$up" != 켜짐 ] && [ "$sock" = 있음 ] && sock=낡음    # K20: a file left by a bridge that died with a lost server
+    [ "${up%%(*}" != 켜짐 ] && [ "$sock" = 있음 ] && sock=낡음    # K20: a file left by a bridge that died with a lost server
     tok="$("${CFG[@]}" env-status --file "$sd/.env" | sed 's/bot_token=//; s/ app_token=/·/')"
     printf '%-14s %-6s %-6s %-14s %s\n' "$bot" "$up" "$sock" "$tok" "$kids"
   done
@@ -661,7 +692,7 @@ case "$cmd" in
     "$BASH" "$0" start "$@" || exit $?
     exec "$BASH" "$0" attach "$1" ;;
   _run-bridge) run_bridge "$1" ;;
-  _run-main) run_main "$1" ;;
+  _run-main) run_main "$1" "${2:-}" ;;
   _print-main) print_main "$1" ;;
   undo)
     [ -f "$ROOT/lib/record.py" ] || die "되돌리기 도구가 없습니다(이 기능 전의 설치) — 새 키트로 install.sh 를 한 번 실행하세요"
@@ -687,6 +718,6 @@ case "$cmd" in
       url) [ -f "$ROOT/lib/rooms.py" ] || die "현황판 도구가 없습니다 — 새 키트로 install.sh"; exec "$PY" -I "$ROOT/lib/rooms.py" board-url --root "$ROOT" ;;
       *) RC=2 die "쓰기: slackmod board start [--port N] | stop | status | url" ;;
     esac ;;
-  ''|-h|--help|help) sed -n 2,25p "$0" ;;
+  ''|-h|--help|help) awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0" ;;   # the whole header comment (a fixed range cut new lines off)
   *) die "모르는 명령: $cmd (slackmod help)" ;;
 esac

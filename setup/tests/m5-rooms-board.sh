@@ -15,7 +15,7 @@ unset TMUX; export TMUX_TMPDIR="$(mktemp -d /tmp/m5sock.XXXXXX)"
 ROOMS=(python3 -I "$PORT_DIR/lib/rooms.py")
 JOBS="$REPO_ROOT/tools/web-board/jobs.mjs"
 NOW="$(date +%Y-%m-%dT%H:%M:%S)"; DAY="${NOW%%T*}"
-cleanup() { [ -n "${SRV:-}" ] && kill "$SRV" 2>/dev/null; HOME="$H" SLACKMOD_ROOT="$R" "$BASHX" "$R/bin/slackmod" board stop >/dev/null 2>&1; tmux kill-server 2>/dev/null; [ -n "${SLEEPER:-}" ] && kill "$SLEEPER" 2>/dev/null; rm -rf "$T" "$TMUX_TMPDIR"; }
+cleanup() { [ -n "${SRV:-}" ] && kill "$SRV" 2>/dev/null; HOME="$H" SLACKMOD_ROOT="$R" "$BASHX" "$R/bin/slackmod" board stop >/dev/null 2>&1; tmux -S "$TMUX_TMPDIR/tmux-$(id -u)/default" kill-server 2>/dev/null; [ -n "${SLEEPER:-}" ] && kill "$SLEEPER" 2>/dev/null; rm -rf "$T" "$TMUX_TMPDIR"; }
 trap cleanup EXIT
 
 # parse <room-folder> → «nodes=<id:status,…> edges=<n> thread=<url|null> picked=<0|1>» (현황판 파서 그대로)

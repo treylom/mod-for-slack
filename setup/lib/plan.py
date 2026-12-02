@@ -7,6 +7,8 @@
   python3 -I plan.py --intro NAME             the fixed three lines shown before a wizard column is asked again on its own
                                               («--section NAME» / «--resume»): what it decides · why · if left alone → rc 0 · unknown NAME → rc 2
   python3 -I plan.py --lecture-skips           the fixed lines a 인프런 수강생 sees: which columns the lecture does later, and where
+  python3 -I plan.py FILE --start-line          the wizard's last line(s): how to start each bot after the install — 재경님 12-02 17:57
+                                              «새 tmux창 열거나 새 ubuntu창 열어서, lead 입력하기» (LEAD_START · one place) → rc 0 / 2
   python3 -I plan.py FILE --pending [--repo DIR]   the end screen's fixed list: columns left for later (pending · Slack not
                                               connected · no wiki) and columns left at the account default (effort · model),
                                               each with the command that opens it again → rc 0 / 2 (file not usable)
@@ -115,8 +117,13 @@ SECTIONS = (
 SECTION_NAMES = tuple(s[0] for s in SECTIONS)
 # 수강생 = these columns are not asked at install: the lecture does them later. The places are the lecture plan's own names
 # (2026-11-30 plan · 0부·1부 cards = 5th draft · 4부 bot making = 잠정) — change them here only.
+# 재경님 12-02 17:57 «설치 마법사 마지막에 ‘새 tmux창 열거나 새 ubuntu창 열어서, lead 입력하기’라고 띄워 주세요» — his words
+# (spacing only) · the one place: the end screen (--start-line), the 수강생 lines, the summary-table row and doctor.sh say it the same.
+# Why a NEW window: the wizard's own window is Claude Code (a bot name there is refused) and the bot-name alias loads in new shells.
+LEAD_START = '새 tmux 창을 열거나 새 Ubuntu 창을 열어서, {bot} 입력하기'
+START_MAC = '(맥은 Ubuntu 창 대신 새 터미널 창)'
 LECTURE_LATER = (
-    ('slack', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지 lead 는 만들어만 두고 켜지 않습니다'),
+    ('slack', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지는 ' + LEAD_START.format(bot='lead') + '(Slack 없이 켜짐)'),
     ('children', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 과 함께 정합니다'),
     ('router', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 과 함께 정합니다'),
     ('wiki', '강의 2부 «2-12 km 설치와 첫 설정»에서 노트 앱 폴더(위키)를 만들고 잇습니다'),
@@ -135,7 +142,20 @@ def lecture_skip_lines():
     out = ['인프런 강의 수강생이라 아래 칸은 지금 묻지 않습니다(강의에서 그 차례에 합니다):']
     for key, where in LECTURE_LATER:
         out.append('  - %s: 이 부분은 %s.' % (heads[key], where))
-    out.append('봇은 lead 하나로 만들어만 둡니다(Slack 에 잇기 전이라 켜지 않음) — 이름은 나중에 «slackmod rename lead <새 이름>», 성격은 봇 작업 폴더의 persona.md 와 CLAUDE.md 에서 바꿉니다.')
+    out.append('봇은 lead 하나로 만듭니다(설치 뒤 ' + LEAD_START.format(bot='lead') + ' — Slack 에 잇기 전에는 Slack 없이 켜짐) — 이름은 나중에 «slackmod rename lead <새 이름>», 성격은 봇 작업 폴더의 persona.md 와 CLAUDE.md 에서 바꿉니다.')
+    return out
+
+
+def start_lines(st):
+    """The wizard's last line(s): how to start each bot (normalized st · no bots = nothing)."""
+    out = []
+    for b in st.get('bots', []):
+        line = '봇 켜기: ' + LEAD_START.format(bot=b['name']) + ' ' + START_MAC
+        if not st['slack']['enabled']:
+            line += ' — Slack 없이 켜집니다'
+        else:
+            line += ' — Slack 토큰을 넣은 뒤에 켜집니다'
+        out.append(line)
     return out
 
 
@@ -530,6 +550,7 @@ def normalize(st, home):
 
 def main(argv):
     path, home, out_path, do_norm, do_pending, repo = None, os.path.normpath(os.path.expanduser('~')), None, False, False, None
+    do_start = False
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -551,6 +572,8 @@ def main(argv):
             return 0
         elif a == '--pending':
             do_pending = True
+        elif a == '--start-line':
+            do_start = True
         elif a == '--repo' and i + 1 < len(argv):
             repo = argv[i + 1]; i += 1
         elif a in ('-h', '--help'):
@@ -583,6 +606,11 @@ def main(argv):
     text = json.dumps(norm, indent=2, ensure_ascii=False) + '\n'
     if do_pending:
         print('\n'.join(pending_lines(norm, repo)))
+        return 0
+    if do_start:
+        lines = start_lines(norm)
+        if lines:
+            print('\n'.join(lines))
         return 0
     if out_path:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)

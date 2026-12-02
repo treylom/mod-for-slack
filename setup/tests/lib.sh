@@ -7,6 +7,7 @@ REPO_ROOT="$(cd "$SETUP_TESTS_DIR/../.." && pwd -P)"
 PORT_DIR="$REPO_ROOT/port"
 SETUP_DIR="$REPO_ROOT/setup"
 BASHX=/bin/bash; [ -x "$BASHX" ] || BASHX=bash   # the tests run the scripts under bash 3.2 (macOS /bin/bash) when it exists
+unset TMUX TMUX_PANE   # inside a bot's tmux pane, $TMUX beats TMUX_TMPDIR — the 12-02 17:51 m6-solo-start kill-server hit the real server and stopped every bot
 FAIL=0
 PASSN=0
 NOTEST_SKIP=0

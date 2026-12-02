@@ -201,7 +201,7 @@ why_skip() { # why_skip <번호> <칸 이름> [slack] — prints the 건너뜀/�
     else cell 건너뜀 "[$n] $what: 봇이 0개(빈 판 — 설치만 한 상태)" "봇을 만들려면 마법사의 봇 칸 다시(/mods-setup:setup --section bots)"; fi
     return 0
   fi
-  if [ "$needslack" = slack ] && [ "$SLACK_OFF" = 1 ] && [ "$LECTURE" = 1 ]; then cell 건너뜀 "[$n] $what: 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 함(수강생 판 · 지금은 Slack 을 잇지 않고 lead 도 켜지 않음)" "4부에서: bash install.sh --section slack"; return 0; fi
+  if [ "$needslack" = slack ] && [ "$SLACK_OFF" = 1 ] && [ "$LECTURE" = 1 ]; then cell 건너뜀 "[$n] $what: 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 함(수강생 판 · 지금은 Slack 을 잇지 않음 — 새 tmux 창을 열거나 새 Ubuntu 창을 열어서, lead 입력하기 = Slack 없이 켜짐)" "4부에서: bash install.sh --section slack"; return 0; fi
   if [ "$needslack" = slack ] && [ "$SLACK_OFF" = 1 ]; then cell 건너뜀 "[$n] $what: Slack 연결을 건너뛰기로 골랐음" "Slack 을 쓰려면 마법사의 Slack 칸 다시(/mods-setup:setup --section slack)"; return 0; fi
   return 1
 }

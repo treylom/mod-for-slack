@@ -44,7 +44,7 @@ else no "② install rc=$rc bots=$bots"; printf '%s\n' "$out" | tail -5; fi
 out="$(python3 -I -B "$PL" "$H/.slackmod/setup.json" --pending --home "$H" 2>&1)"; rc=$?
 printf '%s\n' "$out" > "$T/p.txt"
 [ $rc -eq 0 ] && [ "$(sed -n 1p "$T/p.txt")" = "나중에로 넘긴 것 8개 — 다시 열려면 터미널에서:" ] \
-  && grep -q '^  - Slack 연결: 이 부분은 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지 lead 는 만들어만 두고 켜지 않습니다 · 다시 열기: bash install.sh --section slack$' "$T/p.txt" \
+  && grep -q '^  - Slack 연결: 이 부분은 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지는 새 tmux 창을 열거나 새 Ubuntu 창을 열어서, lead 입력하기(Slack 없이 켜짐) · 다시 열기: bash install.sh --section slack$' "$T/p.txt" \
   && grep -q '^  - 하위 세션 쓰기: 이 부분은 강의 4부 «4-9' "$T/p.txt" && grep -q '^  - 하위 라우터: 이 부분은 강의 4부 «4-9' "$T/p.txt" \
   && grep -q '^  - 봇 만들기: 이 부분은 강의 4부 봇 만들기(ThisCode / ThisCodex)에서 봇 이름 · 성격을 정합니다 — 지금은 lead 하나로 시작합니다 · 다시 열기: bash install.sh --section bots$' "$T/p.txt" \
   && grep -q '^    (이름만 바꾸려면 slackmod rename lead <새 이름> · 성격 = 봇 작업 폴더의 persona.md · CLAUDE.md)$' "$T/p.txt" \
@@ -78,7 +78,9 @@ first="$(grep -n '^## ' "$SK" | sed -n '/0-0\. 수강생 여부/=' | head -1)"
 grep -q '셋 다 없으면 0-0번(수강생 여부)부터.' "$SK" && grep -q '«인프런 강의 수강생이신가요?» — \*\*예\*\* «강의 순서대로 설치합니다' "$SK" \
   && [ "$(grep -n '^## 0-0\. 수강생 여부' "$SK" | cut -d: -f1)" -lt "$(grep -n '^## 0-1\. ' "$SK" | cut -d: -f1)" ] \
   && grep -q 'plan.py LECTURE_PENDING 과 같음' "$SK" \
-  && ok "④ SKILL.md: 0-0 수강생 여부 comes before 0-1 · no-argument start goes to 0-0 · answers word for word" || no "④ SKILL.md 0-0"
+  && grep -qF '`| 하위 세션 쓰기 | 강의 4부에서 정함(지금은 기록만) | 기록만 |`' "$SK" && grep -qF '`| 하위 라우터 | 강의 4부에서 정함(지금은 기록만) | 기록만 |`' "$SK" \
+  && grep -qF '`| Slack | 강의 4부에서 정함(지금은 잇지 않음) | 기록만 |`' "$SK" \
+  && ok "④ SKILL.md: 0-0 수강생 여부 comes before 0-1 · no-argument start goes to 0-0 · answers word for word · 요약 표 Slack · 하위 세션 · 라우터 줄 글자 고정" || no "④ SKILL.md 0-0"
 python3 -I -B -c 'import importlib.util,sys; s=importlib.util.spec_from_file_location("p",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); sys.exit(0 if all(x in m.PENDING for x in m.LECTURE_PENDING) and all(k in m.SECTION_NAMES for k,_ in m.LECTURE_LATER) else 1)' "$PL" \
   && ok "④ LECTURE_PENDING ⊂ PENDING · LECTURE_LATER names ⊂ SECTIONS" || no "④ lecture tables"
 finish
