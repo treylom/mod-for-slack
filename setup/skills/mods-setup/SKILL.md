@@ -48,7 +48,17 @@ description: mod-for-slack 설치 마법사 본체 — Claude Code 안에서 컴
 저장소 폴더 `REPO` 를 정합니다: 환경 변수 `MODS_SETUP_REPO` 가 있으면 그것, 없으면 현재 폴더에서 위로 올라가며 `setup/.claude-plugin/plugin.json` 이 있는 첫 폴더. 그다음 `SETUP=$REPO/setup`, 설치 본체는 `INSTALLER=$(bash "$SETUP/lib/find-installer.sh" "$REPO")`(공개판 `<REPO>/slackmod/install.sh` → 없으면 개발판 `<REPO>/port/install.sh`), 설치 회차 기록 도구는 `RECORD=$(dirname "$INSTALLER")/lib/record.py`. Bash 도구는 호출마다 변수가 사라지므로 **절대 경로를 알아낸 뒤 이후 명령에는 그 절대 경로를 그대로 적습니다.** 못 찾으면 «저장소 폴더에서 `bash install.sh` 로 다시 시작해 주세요» 하고 멈춥니다.
 
 ## 인자 읽기
-`--answers FILE` → 아래 «답 파일 모드». `--section NAME` → 아래 «칸 하나 다시». `--resume` → 아래 «이어 하기». 셋 다 없으면 0-1번부터.
+`--answers FILE` → 아래 «답 파일 모드». `--section NAME` → 아래 «칸 하나 다시». `--resume` → 아래 «이어 하기». 셋 다 없으면 0-0번(수강생 여부)부터.
+
+## 0-0. 수강생 여부 (맨 처음 · 인자 없이 시작했을 때만)
+`AskUserQuestion`(머리 «수강생 여부») «인프런 강의 수강생이신가요?» — **예** «강의 순서대로 설치합니다 — 강의 뒤쪽에서 하는 칸은 지금 묻지 않고, 봇은 lead 하나로 시작합니다» / **아니오** «칸마다 직접 고르며 설치합니다». (설명은 글자 그대로.)
+- **아니오** → 아래 0-1번부터 지금까지와 똑같이 합니다(`lecture` 칸을 쓰지 않음).
+- **예** → `lecture.student = true` 를 기억하고 먼저 `python3 -I "$SETUP/lib/plan.py" --lecture-skips` 가 낸 줄을 **글자 그대로** 보여 줍니다(묻지 않는 칸마다 «이 부분은 강의 … 에서 합니다» 한 줄 · 강의 차례 이름은 그 스크립트 한 곳에만 있음 — 지어 쓰지 않음). 그다음 아래만 바꾸고 나머지는 그대로 갑니다:
+  - 묻는 것: 0-1 기록 읽기 · 1 가져오기 · ② Slack 연결(Slack 앱 만들기 포함) · ⑨ 하위 세션 쓰기 · ⑨-1 하위 라우터 · 5 요약 확인 · 그 뒤 설치 · 점검 · Slack 앱 · 터미널.
+  - 2번 모드는 묻지 않고 **빠른**(«추천 스킬 · 작업 폴더 · 기억도 물어볼까요?» 도 묻지 않음 = 기본값으로) — ① ④ ⑤ ⑥ ⑦ ⑩ 은 추천 기본값.
+  - 묻지 않고 정하는 것: ③ 위키 = 없음(`wiki.path` null) · ⑧ = 기본 기억만(`memory` later · `memory_setup.starter` false — 노트 폴더는 강의 km 차례에서 만들기 때문에 `~/SlackModWiki` 틀을 넣지 않음) · ⑪ = 나중에 · ⑫ · ⑬ = 계정 기본값(봇 줄에 `effort` · `model` 을 쓰지 않음) · 4번 봇 = **lead 하나**(`name` lead · `role` lead · `source` role-default · 봇 고르기 질문 · «봇은 나중에» 질문 · 봇 인터뷰 없음) · 4-1 업무 묻기 = 나중에(`interview.when` later).
+  - `pending` = `["bots", "work", "projects", "memory"]`(plan.py LECTURE_PENDING 과 같음).
+  - 5번 요약 표의 그 칸들은 «강의에서 함» 으로 적습니다. 끝 화면의 `--pending` 목록이 칸마다 강의 차례와 다시 여는 명령을 붙여 보여 줍니다.
 
 ## 0-1. 살펴보기 (읽기만 · 먼저)
 1. **기록 읽기 미리 안내** — `python3 -I "$SETUP/lib/history.py" --notice` 가 내는 문구를 그대로 보여 준 뒤 `AskUserQuestion` «쓰던 대화 기록을 읽어 숫자만 셀까요?» — **읽기(기본 · 추천)** / **읽지 않기**. 고른 값을 `history.read` 로 기억합니다(기본 켬 · 미리 안내 · 끄기 가능).

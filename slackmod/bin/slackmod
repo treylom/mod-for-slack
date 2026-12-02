@@ -17,6 +17,8 @@
 #   slackmod set-effort <봇|all> <low|medium|high|xhigh|max|default>
 #                                       봇의 생각 깊이 (default = 계정 기본) · 다음 켜기부터 적용(slackmod stop <봇> → slackmod start <봇>)
 #   slackmod effort                     봇마다 지금 생각 깊이
+#   slackmod rename <지금 이름> <새 이름>   봇 이름 바꾸기(꺼 둔 봇만 · 봇 폴더 · 토큰 · 설정 · 별칭을 옮김 · Slack 쪽 앱 이름은
+#                                       그대로 · 되돌리기 = 거꾸로 한 번 더)
 #   slackmod room new <이름> --goal "목표 한 줄" [--step "다음 일"]… [--thread <Slack 스레드 주소>]
 #                                       프로젝트 방 만들기(~/.slackmod/rooms/<날짜>-<이름>/ · 작업 그래프 = 목표·다음 일로 처음부터 채움)
 #   slackmod room list                  방 목록
@@ -479,6 +481,46 @@ set_judge_key() {
 # launch.sh (install.sh wrote where it is: state/bundle-path · how it was run: state/install-args) — nothing restarts here.
 # One undo record holds the whole change: it is opened BEFORE the settings change (record.py begin --watch-file config · setup)
 # and the installer writes into the same record (SLACKMOD_RECORD_DIR) → «slackmod undo» puts settings and launch.sh back together.
+rename_bot() {
+  local old="$1" new="$2" b out rc=0 a iargs=() rd="" line from to
+  [ -f "$ROOT/config.json" ] || die "설치가 안 됐습니다 — install.sh 먼저"
+  if command -v tmux >/dev/null 2>&1 && tmux has-session -t "=$old" 2>/dev/null; then RC=2 die "$old 가 켜져 있습니다 — 먼저 slackmod stop $old"; fi
+  if have_herdr && [ -n "$(herdr_ws "$old" 2>/dev/null)" ]; then RC=2 die "$old 가 켜져 있습니다 — 먼저 slackmod stop $old"; fi
+  [ ! -e "$ROOT/bots/$new" ] || RC=2 die "이미 있는 폴더: $ROOT/bots/$new — 아무것도 바꾸지 않았습니다"
+  [ ! -e "$HOME/bots/$new" ] || RC=2 die "이미 있는 폴더: $HOME/bots/$new — 아무것도 바꾸지 않았습니다"
+  if [ -f "$ROOT/lib/record.py" ]; then
+    rd="$("$PY" -I "$ROOT/lib/record.py" begin --root "$ROOT" --watch-file "$ROOT/config.json" --watch-file "$ROOT/setup.json" 2>/dev/null)" || rd=""
+  fi
+  rec_close() { [ -n "$rd" ] && [ -d "$rd" ] && [ ! -f "$rd/record.json" ] && "$PY" -I "$ROOT/lib/record.py" finish --root "$ROOT" --dir "$rd" >/dev/null 2>&1; return 0; }
+  RC=2
+  out="$("${CFG[@]}" rename-bot --config "$ROOT/config.json" --old "$old" --new "$new" --home "$HOME" --setup "$ROOT/setup.json")" || { rec_close; exit 2; }
+  RC=1
+  # the bot's own folder under ~/.slackmod (its Slack tokens live in slack/.env — moved, never copied or shown)
+  [ -d "$ROOT/bots/$old" ] && mv "$ROOT/bots/$old" "$ROOT/bots/$new"
+  while IFS= read -r line; do
+    case "$line" in MOVE\ *) line="${line#MOVE }"; from="${line%%$'\t'*}"; to="${line#*$'\t'}"
+      if [ -d "$from" ] && [ ! -e "$to" ]; then mv "$from" "$to"; fi ;; esac
+  done <<< "$out"
+  b="$(cat "$ROOT/state/bundle-path" 2>/dev/null || true)"
+  if [ -n "$b" ] && [ -f "$b/install.sh" ]; then
+    if [ -f "$ROOT/state/install-args" ]; then
+      while IFS= read -r a; do [ -n "$a" ] && iargs+=("$a"); done < "$ROOT/state/install-args"
+    fi
+    out="$(SLACKMOD_RECORD_DIR="$rd" "$BASH" "$b/install.sh" ${iargs[@]+"${iargs[@]}"} 2>&1)"; rc=$?
+    rec_close
+    if [ $rc -ne 0 ]; then printf '%s\n' "$out" | tail -n 20; die "이름은 바꿨지만 설치를 다시 돌리지 못했습니다 — 키트 폴더에서 bash install.sh"; fi
+    printf '%s\n' "$out" | grep '^결과: ' || true
+  else
+    rec_close
+    echo "설치기 위치를 모릅니다 — 키트 폴더에서 bash install.sh 를 한 번 다시 실행하세요(새 이름의 실행 파일 · 별칭을 만듦)"
+  fi
+  echo "$old → $new: 봇 폴더 · Slack 토큰 · 설정 · 별칭을 옮겼습니다(토큰은 다시 넣지 않아도 됩니다) · 켜기: slackmod start $new · 새 터미널에서 별칭 $new"
+  echo "성격(말투 · 하는 일)은 봇 작업 폴더의 persona.md 와 CLAUDE.md 에 있습니다 — 그 두 파일을 고치면 다음 켜기부터 적용"
+  echo "Slack 에 보이는 이름(앱 이름 «mod-for-slack $old» · 봇 표시 이름 «$old»)은 Slack 쪽 설정이라 그대로입니다 — 바꾸려면 api.slack.com/apps 에서 그 앱 → App Home 의 표시 이름(Display Name)"
+  echo "되돌리기: slackmod rename $new $old"
+  return 0
+}
+
 set_effort() {
   local who="$1" val="$2" b out rc=0 a iargs=() rd=""
   [ -f "$ROOT/config.json" ] || die "설치가 안 됐습니다 — install.sh 먼저"
@@ -625,6 +667,7 @@ case "$cmd" in
     [ -f "$ROOT/lib/record.py" ] || die "되돌리기 도구가 없습니다(이 기능 전의 설치) — 새 키트로 install.sh 를 한 번 실행하세요"
     case "${1:-}" in ''|--yes) ;; *) RC=2 die "쓰기: slackmod undo [--yes]" ;; esac
     exec "$PY" -I "$ROOT/lib/record.py" undo --root "$ROOT" ${1:+"$1"} ;;
+  rename) [ $# -eq 2 ] || RC=2 die "쓰기: slackmod rename <지금 이름> <새 이름>"; rename_bot "$1" "$2" ;;
   set-effort) [ $# -eq 2 ] || RC=2 die "쓰기: slackmod set-effort <봇|all> <low|medium|high|xhigh|max|default>"; set_effort "$1" "$2" ;;
   effort) [ -f "$ROOT/config.json" ] || die "설치가 안 됐습니다 — install.sh 먼저"; "${CFG[@]}" effort-list --config "$ROOT/config.json" ;;
   room)

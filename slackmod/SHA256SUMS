@@ -166,14 +166,14 @@ bfdafc4311945489343441e2229f0f6de04ab749d6188ca333d996b21c74e5d8  ./app/mods-har
 0452b5af46d43dc40f55da21be8772282d555a59d4535ed7d9d450128e45b23e  ./app/mods-harness/tools/web-board/setup.mjs
 1e8ee42064c0d0e1d9fa14d6f358026f6ffa172a0dad0562d0e24ab0ffe097f2  ./app/mods-harness/tools/web-board/web.example.json
 6d41eec33d0d6e28a2ea6ea80e1a8132601cd42fd67965ccd8f774467af27ce8  ./app/mods-harness/types/index.d.ts
-08237a246c8d5dd810d7499ab250344f09249a70db677d6423c0914a6986564b  ./bin/slackmod
+f09c33005bdeee51b53e229296941bd40712da8978d70e175209e5d668b68f5f  ./bin/slackmod
 948ee869a0e3862680107e846e63e396bf141eaaeaf281b522fdccd18be5c273  ./config.example.json
 6fa59dff6a2bfb361decabd4e2d2ee617853197f657273db7921cc54ecace434  ./hooks/pass.sh
 f2f21012c06f078e863d3022de7defdbabe06e73aa257c2fdf982550fb1295ae  ./install.sh
 89c5de2d1e1abead8367fb9898fdd4d2d376c44c4a99f5cad0948059dd32f1a3  ./lib/record.py
 b2ae12e0fa659847eaac428cd31fc5710938118b433991def3de90c4bc9a58a9  ./lib/rooms.py
 cebb0b25809e619c06c203ee360b1ccde6b067a4961a0f4a3c25adb8d1d2a869  ./lib/route_judge.py
-e4dcfd2148e0fbb58507c274a0c5c58340a96f8fcdc44dd43dde6a5622a53cd6  ./lib/slackmod_config.py
+1cf91e2cef084dc9ebb8b97dc38eceb81081ce4b6b7f4337839a06805cb40188  ./lib/slackmod_config.py
 d99fd0f9d7ac29675a3aab73a262a82445718181f7e4e67b13ccf1ae562d80e6  ./slack-app-manifest.json
 d88bc68a392511f521c948d9ad5b29b8de8c115a62366b47ab3df7a2abc7f8f0  ./templates/main-contract-solo.md
 53368ca12450526a5573708230c61bdded54b00fb6d87945c8d87b2454bafd28  ./templates/main-contract.md

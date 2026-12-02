@@ -1061,6 +1061,54 @@ def main(argv):
         sys.stdout.buffer.write(out)
         sys.stdout.buffer.flush()
         return 0
+    if cmd == 'rename-bot':
+        # rename-bot --config F --old A --new B --home H [--setup S] → the bot's name in the config (and the setup file) · its
+        # work_dir / persona_dir when they are H/bots/A (or inside it) move to H/bots/B · prints «MOVE <from>\t<to>» lines for
+        # the folders the shell then moves · nothing written on a bad / taken name
+        cp, old, new, home, sp = arg(rest, '--config'), arg(rest, '--old'), arg(rest, '--new'), arg(rest, '--home'), arg(rest, '--setup')
+        if not cp or not old or not new or not home:
+            die('rename-bot needs --config FILE --old NAME --new NAME --home DIR')
+        if not NAME.fullmatch(new) or new in ('slackmod', 'allbots', 'allbots-stop'):
+            die('새 봇 이름은 소문자로 시작 · 소문자 · 숫자 · - 만 · 32자까지입니다: %s — 아무것도 바꾸지 않았습니다' % new)
+        cfg = load(cp)
+        names = [b.get('name') for b in (cfg.get('bots') or []) if isinstance(b, dict)]
+        if old not in names:
+            die('모르는 봇: %s (있는 봇: %s) — 아무것도 바꾸지 않았습니다' % (old, ' '.join(map(str, names)) or '없음'))
+        if new in names:
+            die('이미 있는 봇 이름입니다: %s — 아무것도 바꾸지 않았습니다' % new)
+        src, dst = os.path.join(home, 'bots', old), os.path.join(home, 'bots', new)
+
+        def moved(p):
+            if isinstance(p, str) and (p == src or p.startswith(src + os.sep)):
+                return dst + p[len(src):]
+            return p
+        st = None
+        if sp and os.path.isfile(sp):
+            try:
+                with open(sp, encoding='utf-8') as f:
+                    st = json.load(f)
+            except ValueError:
+                print('slackmod: %s is not valid JSON — left as it is (the config is changed)' % os.path.basename(sp), file=sys.stderr)
+                st = None
+        work_move = False
+        for b in cfg.get('bots') or []:
+            if isinstance(b, dict) and b.get('name') == old:
+                b['name'] = new
+                for k in ('work_dir', 'persona_dir'):
+                    if k in b and moved(b[k]) != b[k]:
+                        b[k] = moved(b[k]); work_move = True
+        write_json_keep_mode(cp, cfg)
+        if isinstance(st, dict) and isinstance(st.get('bots'), list):
+            for b in st['bots']:
+                if isinstance(b, dict) and b.get('name') == old:
+                    b['name'] = new
+                    for k in ('work_dir', 'persona_dir'):
+                        if k in b:
+                            b[k] = moved(b[k])
+            write_json_keep_mode(sp, st)
+        if work_move:
+            print('MOVE %s\t%s' % (src, dst))
+        return 0
     if cmd == 'set-effort':
         # set-effort --config F --bot NAME|all --value WORD [--setup S] → the config (and the setup file, so the next wizard run
         # does not put the old value back) · «default» = the key removed (account default) · nothing written on a bad bot / value

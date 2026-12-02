@@ -6,6 +6,7 @@
   python3 -I plan.py FILE --out OUT           check, then write the normalized file to OUT (replace in one step · 0644) → rc 0 / 2
   python3 -I plan.py --intro NAME             the fixed three lines shown before a wizard column is asked again on its own
                                               («--section NAME» / «--resume»): what it decides · why · if left alone → rc 0 · unknown NAME → rc 2
+  python3 -I plan.py --lecture-skips           the fixed lines a 인프런 수강생 sees: which columns the lecture does later, and where
   python3 -I plan.py FILE --pending [--repo DIR]   the end screen's fixed list: columns left for later (pending · Slack not
                                               connected · no wiki) and columns left at the account default (effort · model),
                                               each with the command that opens it again → rc 0 / 2 (file not usable)
@@ -27,6 +28,8 @@ A bot's work_dir may not be HOME itself or a folder above it (it would hold ~/.s
 More columns (all optional · --normalize always writes them, in this order, after «import»):
   history {read: bool}                       read the Claude Code conversation history for counts only (default true)
   interview {when: now | later | skip}       ask about the person's work now, later, or not at all (default later)
+  lecture {student: bool}                    «인프런 강의 수강생» (written only when true): the wizard skips the columns the lecture
+                                             does later and --pending / --lecture-skips name the lecture part (LECTURE_LATER)
   pending [work|projects|recommend|models|memory|slack|effort|bots]   columns left for later (default []) · «bots» = the person
                                              chose «봇은 나중에»: one lead seat with no name / persona yet (source blank)
   recommend {take: [id], declined: [id]}     recommended add-ons taken / declined (ids: a-z 0-9 @ . _ - · default empty)
@@ -107,9 +110,30 @@ SECTIONS = (
      '봇이 일을 잘 돕도록 봇 규칙 글과 추천에 씁니다.', '봇이 Slack 첫 대화에서 다시 여쭙니다.'),
     ('bots', '봇 만들기', '봇의 수 · 이름 · 역할 · 성격을 정합니다.',
      '봇마다 자기 폴더 · 규칙 글 · Slack 앱이 따로 생깁니다.',
-     '«봇은 나중에»로 두면 이름 · 성격 없는 lead 자리 하나로 설치되고, Slack 연결 · 하위 세션 · 하위 라우터는 고른 대로 돕니다.'),
+     '«봇은 나중에»로 두면 이름 · 성격 없는 lead 자리 하나로 설치되고, Slack 연결 · 하위 세션 · 하위 라우터는 고른 대로 돕니다 — 이름만 바꾸려면 slackmod rename.'),
 )
 SECTION_NAMES = tuple(s[0] for s in SECTIONS)
+# 수강생 = these columns are not asked at install: the lecture does them later. The places are the lecture plan's own names
+# (2026-11-30 plan · 0부·1부 cards = 5th draft · 4부 bot making = 잠정) — change them here only.
+LECTURE_LATER = (
+    ('wiki', '강의 2부 «2-12 km 설치와 첫 설정»에서 노트 앱 폴더(위키)를 만들고 잇습니다'),
+    ('memory', '강의 2부 «2-4 메모리 도구»에서 바깥 기억을 다루고 그때 잇습니다 — 지금은 Claude Code 기본 기억만 씁니다'),
+    ('projects', '뒤 강의에서 작업 폴더를 잇습니다 — 지금은 봇이 자기 폴더 안에서만 일합니다'),
+    ('effort', '강의 1부 «1-4» 에서 추론 정도(생각 깊이)를 다룹니다 — 지금은 계정 기본값을 씁니다'),
+    ('models', '강의 1부 «1-4» 에서 모델 고르기를 다룹니다 — 지금은 계정 기본 모델을 씁니다'),
+    ('bots', '강의 4부 봇 만들기(ThisCode / ThisCodex)에서 봇 이름 · 성격을 정합니다 — 지금은 lead 하나로 시작합니다'),
+    ('work', '강의 4부 봇 만들기에서 하시는 일을 여쭙니다'),
+)
+LECTURE_PENDING = ('bots', 'work', 'projects', 'memory')   # the wizard writes these into «pending» for a 수강생
+
+
+def lecture_skip_lines():
+    heads = dict((s[0], s[1]) for s in SECTIONS)
+    out = ['인프런 강의 수강생이라 아래 칸은 지금 묻지 않습니다(강의에서 그 차례에 합니다):']
+    for key, where in LECTURE_LATER:
+        out.append('  - %s: 이 부분은 %s.' % (heads[key], where))
+    out.append('봇은 lead 하나로 만듭니다 — 이름은 나중에 «slackmod rename lead <새 이름>», 성격은 봇 작업 폴더의 persona.md 와 CLAUDE.md 에서 바꿉니다.')
+    return out
 
 
 def section_intro(name):
@@ -135,16 +159,25 @@ def pending_lines(st, repo=None):
         defaults.append('effort')
     if bots and 'models' not in later and not any(b.get('model') for b in bots):
         defaults.append('models')
+    student = isinstance(st.get('lecture'), dict) and st['lecture'].get('student') is True
+    where_l = dict(LECTURE_LATER) if student else {}
     out = ['나중에로 넘긴 것 %d개%s' % (len(later), ' — 다시 열려면 터미널에서:' if later else '')]
     for p in later:
-        if p == 'bots':
+        if p in where_l:
+            out.append('  - %s: 이 부분은 %s · 다시 열기: %sbash install.sh --section %s' % (heads[p], where_l[p], where, p))
+            if p == 'bots':
+                out.append('    (이름만 바꾸려면 slackmod rename lead <새 이름> · 성격 = 봇 작업 폴더의 persona.md · CLAUDE.md)')
+        elif p == 'bots':
             out.append('  - 봇 만들기(이름 · 성격): 강의에서는 5장에서 ThisCode / ThisCodex 로 만듭니다 · 이 설치기로 정하려면 %sbash install.sh --section bots' % where)
         else:
             out.append('  - %s: %sbash install.sh --section %s' % (heads[p], where, p))
     if defaults:
         out.append('계정 기본값으로 둔 것 %d개 — 바꾸려면:' % len(defaults))
         for p in defaults:
-            out.append('  - %s: %sbash install.sh --section %s' % (heads[p], where, p))
+            if p in where_l:
+                out.append('  - %s: 이 부분은 %s · 다시 열기: %sbash install.sh --section %s' % (heads[p], where_l[p], where, p))
+            else:
+                out.append('  - %s: %sbash install.sh --section %s' % (heads[p], where, p))
     if st.get('pending'):
         out.append('미룬 칸(%s)을 한 번에 이어 하려면: %sbash install.sh --resume' % (' · '.join(heads[p] for p in st['pending']), where))
     if not repo:
@@ -159,11 +192,11 @@ BUNDLED_JUDGE = 'bundled'                        # the example judge the kit ins
 CHILDREN_OPEN_DEFAULT = '하위 세션이 맡았어요'      # the text inside «» on port/templates/main-contract.md line 9
 CHILDREN_OPEN_MAX = 80
 KEYS = {'': ('schema', 'mode', 'mux', 'slack', 'wiki', 'mcp', 'codex', 'doctor', 'browser', 'memory', 'children', 'children_open', 'router', 'bots', 'import',
-             'history', 'interview', 'pending', 'recommend', 'memory_setup'),
+             'history', 'interview', 'pending', 'recommend', 'memory_setup', 'lecture'),
         'slack': ('enabled', 'channel_id', 'owner_user_id', 'guests'),
         'wiki': ('path',), 'import': ('from', 'to'), 'router': ('mode', 'judge'),
         'history': ('read',), 'interview': ('when',), 'recommend': ('take', 'declined'),
-        'memory_setup': ('starter', 'starter_path', 'external_probe'),
+        'memory_setup': ('starter', 'starter_path', 'external_probe'), 'lecture': ('student',),
         'bot': ('name', 'role', 'work_dir', 'source', 'persona_dir', 'slack_bot_user_id', 'model', 'effort', 'projects')}
 
 
@@ -250,7 +283,7 @@ def router_problems(rt, where):
 def new_column_problems(st, home):
     """history · interview · pending · recommend · memory_setup (+ the outside-memory rule) → problem lines."""
     out = []
-    for key, sub, word in (('history', 'read', None), ('interview', 'when', INTERVIEW_WHEN)):
+    for key, sub, word in (('history', 'read', None), ('interview', 'when', INTERVIEW_WHEN), ('lecture', 'student', None)):
         if key not in st:
             continue
         v = st[key]
@@ -486,6 +519,7 @@ def normalize(st, home):
         'pending': list(st.get('pending', [])),
         'recommend': {'take': list(rc.get('take', [])), 'declined': list(rc.get('declined', []))},
         'memory_setup': {'starter': starter, 'starter_path': sp, 'external_probe': ms.get('external_probe', 'not-run')},
+        **({'lecture': {'student': True}} if isinstance(st.get('lecture'), dict) and st['lecture'].get('student') is True else {}),
     }
 
 
@@ -506,6 +540,9 @@ def main(argv):
                 print('plan.py: 모르는 칸 이름 %s — 쓸 수 있는 이름: %s' % (argv[i + 1], ' · '.join(SECTION_NAMES)), file=sys.stderr)
                 return 2
             print('\n'.join(lines))
+            return 0
+        elif a == '--lecture-skips':
+            print('\n'.join(lecture_skip_lines()))
             return 0
         elif a == '--pending':
             do_pending = True
