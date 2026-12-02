@@ -76,7 +76,10 @@ echo "== \$BOT 마무리: 토큰 넣기 → 로그인 확인 → 봇 켜기 =="
 $(if [ "$TOKENS_SAVED" = 1 ]; then echo 'echo "토큰은 설치 마법사가 이미 저장했습니다 — 건너뜀 (다시 넣기: slackmod set-token '"$BOT"')"'; else echo 'SLACKMOD_ROOT="$ROOT" slackmod set-token "$BOT" || { echo "토큰이 저장되지 않았습니다. 다시 하려면: slackmod set-token $BOT"; stay; }'; fi)
 if command -v claude >/dev/null 2>&1 && ! claude auth status >/dev/null 2>&1; then
   echo
-  echo "Claude Code 에 로그인이 안 돼 있습니다. 지금 claude 를 엽니다 — 화면이 뜨면 /login 을 입력해 로그인한 뒤 /exit 로 나오세요."
+  echo "Claude Code 에 로그인이 안 돼 있습니다. 지금 claude 를 엽니다 — 화면이 뜨면 /login 을 입력하고 Enter."
+  echo "  브라우저가 열리면 Claude 계정으로 로그인하고 허용 단추를 누른 뒤 이 터미널로 돌아옵니다."
+  echo "  브라우저가 저절로 안 열리면(윈도우 WSL 에서 생길 수 있음) 화면에 나온 https:// 로 시작하는 주소를 복사해 브라우저 주소 칸에 붙여 넣으세요."
+  echo "  로그인이 끝났다는 글이 보이면 /exit 를 입력하고 Enter 로 나오세요 — 그다음은 자동으로 이어집니다."
   claude || true
   claude auth status >/dev/null 2>&1 || { echo "로그인이 확인되지 않았습니다. 로그인한 뒤 다시: slackmod start \$BOT"; stay; }
 fi

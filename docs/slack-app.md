@@ -24,6 +24,7 @@ mod-for-slack 봇 하나는 Slack 앱 하나를 씁니다. 봇이 둘이면 앱�
    ![Create new app 창에서 Paste a manifest 선택](img/slack-app/02-paste-a-manifest.png)
 
 3. 입력 칸의 예시 글을 지우고 `slackmod/slack-app-manifest.json` 내용을 통째로 붙여 넣습니다. 아래 **Workspace** 에서 봇을 둘 워크스페이스를 고르고 **Next**.
+   - 파일 내용을 여는 법: 받은 폴더에서 터미널을 열고 `cat slackmod/slack-app-manifest.json` 한 줄 → 화면에 나온 `{` 부터 마지막 `}` 까지 마우스로 끌어 복사합니다. 맥은 `open -e slackmod/slack-app-manifest.json`(텍스트 편집기로 열림 → ⌘A · ⌘C)도 됩니다. 윈도우 WSL 은 `explorer.exe .` 로 지금 폴더를 윈도우 탐색기에서 열어 메모장으로 열 수도 있습니다(WSL 은 확인 예정 · 잠정).
    - 봇이 여럿이면 붙여 넣기 전에 `"name": "mod-for-slack lead"` 와 `"display_name": "lead"` 두 곳을 봇 이름으로 바꾸세요. Slack 에서 `@lead` 처럼 부를 이름이 `display_name` 입니다.
 
    ![매니페스트를 붙여 넣고 워크스페이스를 고른 화면(워크스페이스 이름·로고는 가림)](img/slack-app/03-manifest-and-workspace.png)

@@ -166,7 +166,7 @@ bfdafc4311945489343441e2229f0f6de04ab749d6188ca333d996b21c74e5d8  ./app/mods-har
 0452b5af46d43dc40f55da21be8772282d555a59d4535ed7d9d450128e45b23e  ./app/mods-harness/tools/web-board/setup.mjs
 1e8ee42064c0d0e1d9fa14d6f358026f6ffa172a0dad0562d0e24ab0ffe097f2  ./app/mods-harness/tools/web-board/web.example.json
 6d41eec33d0d6e28a2ea6ea80e1a8132601cd42fd67965ccd8f774467af27ce8  ./app/mods-harness/types/index.d.ts
-284497cecf103eed6a7fd88e1cf83a54109e0d1cf55d906559f6225154e31711  ./bin/slackmod
+7cc4fc314137b92792e2e1f7b293b63fd2790754b228f1ab3af300856c3c7428  ./bin/slackmod
 948ee869a0e3862680107e846e63e396bf141eaaeaf281b522fdccd18be5c273  ./config.example.json
 6fa59dff6a2bfb361decabd4e2d2ee617853197f657273db7921cc54ecace434  ./hooks/pass.sh
 f2f21012c06f078e863d3022de7defdbabe06e73aa257c2fdf982550fb1295ae  ./install.sh

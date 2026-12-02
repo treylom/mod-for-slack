@@ -433,13 +433,27 @@ status() {
 set_token() {
   local bot="$1" bt at
   load "$bot"
-  echo "$bot 의 Slack 앱 토큰 2개를 넣습니다 (붙여 넣어도 화면에 안 보입니다)."
+  echo "$bot 의 Slack 앱 토큰 2개를 넣습니다."
+  echo "  · 토큰은 브라우저의 Slack 앱 설정 화면(https://api.slack.com/apps → 앱 «mod-for-slack $bot»)에서 복사합니다."
+  echo "  · 붙여 넣어도 화면에 아무것도 안 나옵니다(별표도 없음). 안 보여도 들어간 것입니다 — 붙여 넣은 뒤 Enter 를 한 번 누르세요."
+  echo "  · 그림이 있는 안내: 받은 폴더의 docs/slack-app.md 2·3절"
+  echo "  · 순서를 바꿔 넣거나 덜 복사하면 영어 한 줄 «the first value must be the Bot User OAuth Token (starts with xoxb-) — nothing saved»"
+  echo "    (둘째면 «the second value must be the App-Level Token (starts with xapp-)») 이 나옵니다 = 아무것도 저장 안 됨 · 다시 넣으면 됩니다."
+  echo ""
+  echo "  1) 봇 토큰 — 앱 화면 왼쪽 «OAuth & Permissions» → «OAuth Tokens» 칸의 «Bot User OAuth Token»(xoxb- 로 시작) 옆 «Copy»"
   read -rs -p "  1) Bot User OAuth Token (xoxb- 로 시작): " bt; echo
+  echo "  2) 앱 토큰 — 앱 화면 왼쪽 «Basic Information» → 아래쪽 «App-Level Tokens» 칸에서 만든 토큰(xapp- 로 시작)을 복사"
+  echo "     (아직 안 만들었으면 같은 칸의 «Generate Token and Scopes» → 이름 아무거나 · «Add Scope» 에서 connections:write → «Generate»)"
   read -rs -p "  2) App-Level Token (xapp- 로 시작): " at; echo
   printf '%s\n%s\n' "$bt" "$at" | "${CFG[@]}" env-set-tokens --file "$SM_SLACK_DIR/.env"
   local rc=$?
   bt=""; at=""
-  [ $rc -eq 0 ] && echo "  켜기: slackmod start $bot"
+  if [ $rc -eq 0 ]; then
+    echo "  저장했습니다. 켜기: slackmod start $bot"
+  else
+    echo "  저장하지 않았습니다 — 첫째는 xoxb- 로, 둘째는 xapp- 로 시작해야 합니다(순서가 바뀌었거나 한쪽이 덜 복사된 경우가 많습니다)."
+    echo "  다시 넣기: slackmod set-token $bot"
+  fi
   return $rc
 }
 
@@ -449,6 +463,8 @@ set_judge_key() {
   local bot="$1" k
   load "$bot"
   echo "$bot 의 하위 라우터 판정기 키(Claude API 키)를 넣습니다 (붙여 넣어도 화면에 안 보입니다 · 같은 계정의 프로그램은 이 파일을 읽을 수 있으니 판정 전용으로 한도를 건 키를 쓰세요)."
+  echo "  · 키는 Claude 개발자 콘솔(console.anthropic.com)의 «API Keys» 화면에서 «Create Key» 로 만든 뒤 복사합니다(만들 때 한 번만 보입니다)."
+  echo "  · 붙여 넣어도 화면에 아무것도 안 나옵니다(별표도 없음). 안 보여도 들어간 것입니다 — 붙여 넣은 뒤 Enter 를 한 번 누르세요."
   read -rs -p "  판정기 키: " k; echo
   printf '%s\n' "$k" | "${CFG[@]}" key-file-set --file "$SM_SLACK_DIR/route-judge.key"
   local rc=$?
