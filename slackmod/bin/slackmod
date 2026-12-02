@@ -462,7 +462,9 @@ set_token() {
 set_judge_key() {
   local bot="$1" k
   load "$bot"
-  echo "$bot 의 하위 라우터 판정기 키(Claude API 키)를 넣습니다 (붙여 넣어도 화면에 안 보입니다 · 같은 계정의 프로그램은 이 파일을 읽을 수 있으니 판정 전용으로 한도를 건 키를 쓰세요)."
+  echo "$bot 의 하위 라우터 판정기 키(Claude API 키 · 선택)를 넣습니다."
+  echo "  · 넣지 않아도 됩니다 — 키가 없으면 이 컴퓨터에 로그인된 Claude Code(Haiku · 생각 깊이 보통)로 판정합니다. 키를 넣으면 그때부터 Claude API 로 판정합니다."
+  echo "  · 같은 계정의 프로그램은 이 파일을 읽을 수 있으니 판정 전용으로 한도를 건 키를 쓰세요."
   echo "  · 키는 Claude 개발자 콘솔(console.anthropic.com)의 «API Keys» 화면에서 «Create Key» 로 만든 뒤 복사합니다(만들 때 한 번만 보입니다)."
   echo "  · 붙여 넣어도 화면에 아무것도 안 나옵니다(별표도 없음). 안 보여도 들어간 것입니다 — 붙여 넣은 뒤 Enter 를 한 번 누르세요."
   read -rs -p "  판정기 키: " k; echo

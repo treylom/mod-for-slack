@@ -14,14 +14,21 @@ The key = the first line of the file named by --key-file <path>, read at each ca
 by no one else (0600) — anything else = no-key. «slackmod set-judge-key <bot>» writes it (the bot's slack folder ·
 route-judge.key). One HTTPS call to the Claude API per judged message (model claude-haiku-5-5 · a few hundred tokens): what
 the owner wrote to the bot (up to 4000 characters) and the child sessions' descriptions go to that API.
+Default (12-02): when the key file is missing or empty, the logged-in Claude Code on this computer judges instead — one
+«claude -p --model haiku --effort medium» with no tools, no MCP servers, no settings and no saved session, the same prompt on
+stdin (codes add no-claude · cli-error). The API key is optional: put one in and the API call above is used. Measured 12-02 on
+the maker's Mac: 10 calls, median 2.56 s, max 3.03 s (the harness gives about 4 s).
 Standard library only · python 3.8+.
 """
 import json
 import os
 import signal
 import socket
+import shutil
 import stat
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -33,6 +40,8 @@ PARENT = '부모'
 MAX_LABELS = 9          # 부모 + up to 8 children (the harness's max_candidates cap)
 MAX_BODY = 4000         # characters of the message sent to the model
 MAX_CRITERION = 600
+CLI_ARGS = ['-p', '--model', 'haiku', '--effort', 'medium', '--output-format', 'text', '--tools', '',
+            '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands']
 
 
 class Deadline(Exception):
@@ -130,10 +139,28 @@ def read_key(path):
         os.close(fd)
 
 
+def ask_cli(body, crit, wait):
+    # 12-02 default: the logged-in Claude Code (haiku · effort medium) — no key; output = the same JSON as the API path
+    exe = shutil.which('claude')
+    if not exe:
+        return fail('no-claude')
+    try:
+        p = subprocess.run([exe] + CLI_ARGS, input=prompt(body, crit).encode('utf-8'), stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, cwd=tempfile.gettempdir(), timeout=wait)
+    except subprocess.TimeoutExpired:
+        return fail('timeout')
+    except OSError:
+        return fail('cli-error')
+    if p.returncode != 0:
+        return fail('cli-error')
+    probs = parse_probs(p.stdout.decode('utf-8', 'replace'), list(crit))
+    return answer({'ok': True, 'probs': probs}) if probs else fail('bad-answer')
+
+
 def ask(body, crit, wait, key_file):
     key = read_key(key_file)
     if not key:
-        return fail('no-key')
+        return ask_cli(body, crit, wait)   # no API key (the default) → the logged-in Claude Code
     payload = {'model': MODEL, 'max_tokens': 300, 'thinking': {'type': 'disabled'}, 'output_config': {'effort': 'low'},
                'messages': [{'role': 'user', 'content': prompt(body, crit)}]}
     req = urllib.request.Request(API_URL, data=json.dumps(payload, ensure_ascii=False).encode('utf-8'), method='POST',

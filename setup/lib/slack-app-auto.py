@@ -93,8 +93,46 @@ def usage(msg):
     sys.exit(2)
 
 
+def is_wsl():
+    if os.environ.get('WSL_DISTRO_NAME'):
+        return True
+    try:
+        with open('/proc/version', encoding='utf-8', errors='replace') as f:
+            return 'microsoft' in f.read(4096).lower()
+    except OSError:
+        return False
+
+
+def windows_aside():
+    """WSL only (12-02 · not yet measured on a Windows PC): the Aside installed on the Windows side — aside.exe on the Windows
+    PATH that WSL appends to PATH, else the first «.exe» line of «cmd.exe /c where aside», turned into a /mnt/… path by wslpath.
+    It is run the same way as on Linux («aside.exe repl» over stdin/stdout · WSL runs Windows programs from Linux)."""
+    p = shutil.which('aside.exe')
+    if p:
+        return p
+    cmd = shutil.which('cmd.exe') or '/mnt/c/Windows/System32/cmd.exe'
+    if not os.path.isfile(cmd):
+        return None
+    try:
+        r = subprocess.run([cmd, '/c', 'where', 'aside'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           cwd='/mnt/c' if os.path.isdir('/mnt/c') else None, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for line in r.stdout.decode('utf-8', 'replace').splitlines():
+        w = line.strip()
+        if not w.lower().endswith('.exe'):
+            continue
+        try:
+            u = subprocess.run(['wslpath', '-u', w], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5).stdout.decode('utf-8', 'replace').strip()
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if u and os.path.isfile(u):
+            return u
+    return None
+
+
 def find_aside():
-    p = os.environ.get('SLACKMOD_ASIDE') or shutil.which('aside')
+    p = os.environ.get('SLACKMOD_ASIDE') or shutil.which('aside') or (windows_aside() if is_wsl() else None)
     return p if p and os.path.isfile(p) and os.access(p, os.X_OK) else None
 
 

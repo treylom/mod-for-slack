@@ -45,7 +45,7 @@ Slack 채널에 메시지를 보내면 봇이 받고, 여러 단계가 걸리는
 주인이 봇에게 쓴 글이, 다른 스레드에서 일하는 하위 세션의 일이면 판정 모델이 그 하위를 골라 같이 넘겨 줍니다(봇도 그 글을 그대로 받음). 기본은 끔입니다.
 
 - 설정: `"router": {"mode": "off" | "shadow" | "on", "judge": "bundled" | ["명령", "낱말", …]}` — `shadow` = 고르기만 하고 기록 · `on` = 고른 하위에게도 넘김 · `children: false` 면 아무것도 안 씀. 주인 사용자 ID(`slack.owner_user_id`)가 없으면 켜도 돌지 않습니다.
-- 동봉 판정기(`"bundled"`): `lib/route_judge.py` · Claude API(claude-haiku-5-5)를 판정 1번에 1번 부릅니다 — 주인이 봇에게 쓴 글(최대 4000자)과 하위 세션 설명이 그 API 로 나갑니다 · 시간 한도 5초(넘으면 판정 없이 봇이 받음). 키 = `slackmod set-judge-key <봇>`(화면에 안 보임 · 봇의 slack 폴더 `route-judge.key` 0600 · 판정기가 부를 때마다 그 파일을 읽음 · 봇 환경과 실행 줄엔 안 들어감 · 넣으면 바로 적용). 같은 계정의 프로그램(봇의 Bash 포함)은 그 파일을 읽을 수 있으니 판정 전용으로 한도를 건 키를 쓰세요. 라우터를 꺼도 키 파일은 남습니다 — 지우려면 `~/.slackmod/bots/<봇>/slack/route-judge.key` 를 지우세요.
+- 동봉 판정기(`"bundled"`): `lib/route_judge.py` · 기본 = 이 컴퓨터에 로그인된 Claude Code(`claude -p --model haiku --effort medium` · 키 필요 없음)를 판정 1번에 1번 부릅니다 — 주인이 봇에게 쓴 글(최대 4000자)과 하위 세션 설명이 Claude 로 나갑니다 · 시간 한도 5초(넘으면 판정 없이 봇이 받음). (선택) Claude API(claude-haiku-5-5)로 판정하려면 키 = `slackmod set-judge-key <봇>`(화면에 안 보임 · 봇의 slack 폴더 `route-judge.key` 0600 · 판정기가 부를 때마다 그 파일을 읽음 · 봇 환경과 실행 줄엔 안 들어감 · 넣으면 바로 적용). 같은 계정의 프로그램(봇의 Bash 포함)은 그 파일을 읽을 수 있으니 판정 전용으로 한도를 건 키를 쓰세요. 라우터를 꺼도 키 파일은 남습니다 — 지우려면 `~/.slackmod/bots/<봇>/slack/route-judge.key` 를 지우세요.
 - 내 판정 명령: 표준 입력 JSON `{v, boundary:"route1", body, dm, criteria: {"부모": …, "하위 A": …}, timeout_s}` → 표준 출력 한 줄 `{"ok": true, "probs": {라벨: 0~1, …}}` (못 고르면 `{"ok": false, "reason": "…"}`) · 시간 한도 1.5초. 넘기는 규칙(고정): 한 하위 ≥ 0.85 · 둘째 ≤ 0.10 · 부모 ≤ 0.10.
 
 ## Slack 앱 확인 (봇마다)
