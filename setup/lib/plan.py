@@ -116,6 +116,9 @@ SECTION_NAMES = tuple(s[0] for s in SECTIONS)
 # 수강생 = these columns are not asked at install: the lecture does them later. The places are the lecture plan's own names
 # (2026-11-30 plan · 0부·1부 cards = 5th draft · 4부 bot making = 잠정) — change them here only.
 LECTURE_LATER = (
+    ('slack', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지 lead 는 만들어만 두고 켜지 않습니다'),
+    ('children', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 과 함께 정합니다'),
+    ('router', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 과 함께 정합니다'),
     ('wiki', '강의 2부 «2-12 km 설치와 첫 설정»에서 노트 앱 폴더(위키)를 만들고 잇습니다'),
     ('memory', '강의 2부 «2-4 메모리 도구»에서 바깥 기억을 다루고 그때 잇습니다 — 지금은 Claude Code 기본 기억만 씁니다'),
     ('projects', '뒤 강의에서 작업 폴더를 잇습니다 — 지금은 봇이 자기 폴더 안에서만 일합니다'),
@@ -124,7 +127,7 @@ LECTURE_LATER = (
     ('bots', '강의 4부 봇 만들기(ThisCode / ThisCodex)에서 봇 이름 · 성격을 정합니다 — 지금은 lead 하나로 시작합니다'),
     ('work', '강의 4부 봇 만들기에서 하시는 일을 여쭙니다'),
 )
-LECTURE_PENDING = ('bots', 'work', 'projects', 'memory')   # the wizard writes these into «pending» for a 수강생
+LECTURE_PENDING = ('slack', 'bots', 'work', 'projects', 'memory')   # the wizard writes these into «pending» for a 수강생
 
 
 def lecture_skip_lines():
@@ -132,7 +135,7 @@ def lecture_skip_lines():
     out = ['인프런 강의 수강생이라 아래 칸은 지금 묻지 않습니다(강의에서 그 차례에 합니다):']
     for key, where in LECTURE_LATER:
         out.append('  - %s: 이 부분은 %s.' % (heads[key], where))
-    out.append('봇은 lead 하나로 만듭니다 — 이름은 나중에 «slackmod rename lead <새 이름>», 성격은 봇 작업 폴더의 persona.md 와 CLAUDE.md 에서 바꿉니다.')
+    out.append('봇은 lead 하나로 만들어만 둡니다(Slack 에 잇기 전이라 켜지 않음) — 이름은 나중에 «slackmod rename lead <새 이름>», 성격은 봇 작업 폴더의 persona.md 와 CLAUDE.md 에서 바꿉니다.')
     return out
 
 
@@ -161,6 +164,8 @@ def pending_lines(st, repo=None):
         defaults.append('models')
     student = isinstance(st.get('lecture'), dict) and st['lecture'].get('student') is True
     where_l = dict(LECTURE_LATER) if student else {}
+    if student:
+        later += [k for k in ('children', 'router') if k not in later]
     out = ['나중에로 넘긴 것 %d개%s' % (len(later), ' — 다시 열려면 터미널에서:' if later else '')]
     for p in later:
         if p in where_l:
