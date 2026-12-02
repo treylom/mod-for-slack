@@ -7,6 +7,9 @@
   python3 -I plan.py --intro NAME             the fixed three lines shown before a wizard column is asked again on its own
                                               («--section NAME» / «--resume»): what it decides · why · if left alone → rc 0 · unknown NAME → rc 2
   python3 -I plan.py --lecture-skips           the fixed lines a 인프런 수강생 sees: which columns the lecture does later, and where
+  python3 -I plan.py --star-line [--repo DIR]   the end screen's GitHub star lines → rc 0. The mod for slack address is read from
+                                              the copy the person installed («git remote get-url origin» of DIR, default = this
+                                              repo) — a github.com address only, user/password part dropped; else a plain line
   python3 -I plan.py FILE --start-line          the wizard's last line(s): how to start each bot after the install — 주인 12-02 17:57
                                               «새 tmux창 열거나 새 ubuntu창 열어서, lead 입력하기» (LEAD_START · one place) → rc 0 / 2
   python3 -I plan.py FILE --pending [--repo DIR]   the end screen's fixed list: columns left for later (pending · Slack not
@@ -135,6 +138,27 @@ LECTURE_LATER = (
     ('work', '강의 4부 봇 만들기에서 하시는 일을 여쭙니다'),
 )
 LECTURE_PENDING = ('slack', 'bots', 'work', 'projects', 'memory')   # the wizard writes these into «pending» for a 수강생
+# 주인 12-02 23:23 «star추천 링크도 주고» — the end screen (general and 수강생) shows these just before the start line.
+# mod for slack = the remote of the copy the person cloned (measured at run time · the public tree names no owner account);
+# OpenCodex = the npm «repository» of @bitkyc08/opencodex (measured 12-02).
+STAR_HEAD = '도움이 되셨다면 GitHub 에서 별(Star)을 눌러 응원해 주세요:'
+STAR_OPENCODEX = '  - OpenCodex(lidge-jun 님): https://github.com/lidge-jun/opencodex'
+STAR_NO_REMOTE = '  - mod for slack: 이 마법사를 받아 온 GitHub 저장소'
+_GH = re.compile(r'^(?:https://(?:[^@/\s]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$')
+
+
+def star_lines(repo=None):
+    import subprocess
+    root = repo or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    url = ''
+    try:
+        p = subprocess.run(['git', '-C', root, 'remote', 'get-url', 'origin'], capture_output=True, text=True, timeout=10)
+        url = p.stdout.strip() if p.returncode == 0 else ''
+    except (OSError, subprocess.SubprocessError):
+        url = ''
+    m = _GH.match(url)
+    mine = '  - mod for slack: https://github.com/%s/%s' % (m.group(1), m.group(2)) if m else STAR_NO_REMOTE
+    return [STAR_HEAD, mine, STAR_OPENCODEX]
 
 
 def lecture_skip_lines():
@@ -550,7 +574,7 @@ def normalize(st, home):
 
 def main(argv):
     path, home, out_path, do_norm, do_pending, repo = None, os.path.normpath(os.path.expanduser('~')), None, False, False, None
-    do_start = False
+    do_start = do_star = False
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -570,6 +594,8 @@ def main(argv):
         elif a == '--lecture-skips':
             print('\n'.join(lecture_skip_lines()))
             return 0
+        elif a == '--star-line':
+            do_star = True
         elif a == '--pending':
             do_pending = True
         elif a == '--start-line':
@@ -585,6 +611,9 @@ def main(argv):
             print('plan.py: 모르는 옵션 ' + a, file=sys.stderr)
             return 2
         i += 1
+    if do_star:
+        print('\n'.join(star_lines(repo)))
+        return 0
     if not path:
         print('plan.py: setup.json 경로를 주세요', file=sys.stderr)
         return 2
