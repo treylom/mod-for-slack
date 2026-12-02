@@ -16,6 +16,10 @@ const MIN = 60 * 1000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 export const JEV_DEFAULTS = Object.freeze({ mode: 'off', argv: null, timeout_ms: 1500, min_chars: 6, max_candidates: 8 })
+// 12-02: only the kit's bundled judge (<root>/lib/route_judge.py · the logged-in Claude Code, Haiku medium · 2.6–4.1 s measured)
+// may wait up to 8000 ms; every other judge command keeps the 300–5000 ms bounds (a bad value = the 1500 default)
+export const JEV_BUNDLED_MAX_MS = 8000
+export const isBundledJudge = (argv) => Array.isArray(argv) && argv.some((x) => typeof x === 'string' && /(^|\/)lib\/route_judge\.py$/.test(x))
 // fixed before any record (설계 설계 메모 «숫자는 그림자 결과 보고 바꾸지 않는다»). hint_min reuses the 0.10 already in the rule:
 // a «low» verdict whose best child is under it gives no hint (Jev says it is the parent's — no noise on every message).
 export const JEV_RULE = Object.freeze({ route_best: 0.85, route_second: 0.10, route_parent: 0.10, split_each: 0.30, hint_min: 0.10 })
@@ -36,7 +40,7 @@ export function jevRouteConfig(raw, home) {
   return {
     mode,
     argv,
-    timeout_ms: int(s.timeout_ms, JEV_DEFAULTS.timeout_ms, 300, 5000),
+    timeout_ms: int(s.timeout_ms, JEV_DEFAULTS.timeout_ms, 300, isBundledJudge(argv) ? JEV_BUNDLED_MAX_MS : 5000),
     min_chars: int(s.min_chars, JEV_DEFAULTS.min_chars, 1, 200),
     max_candidates: int(s.max_candidates, JEV_DEFAULTS.max_candidates, 1, CHILD_LABELS.length),
   }

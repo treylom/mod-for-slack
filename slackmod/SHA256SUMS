@@ -1,5 +1,5 @@
 6e95b7a3e2bfd71eec5aecb8fdd9e6d81855a7bdf5d91442c058cfc78da6234c  ./MANIFEST.txt
-5a644803e1a3bea7124520bd905a0f63d4e186f6d78bfeacd30f92548f1ea401  ./README.md
+8ccc0a5cee572f8c27c7a916b73bb6f9406da68bf23a5bf2eb346368e37a593a  ./README.md
 77ee8f736d2f111289d221279baf442491ebf1642b4b3a13e9087878e67dc0ea  ./app/channel-server/.env.example
 f39ced4bda4411117d2721ef2e35e23e065e7da6b65c2bab234facae8908abc1  ./app/channel-server/BRIDGE-SOURCE.txt
 ddc903a46fb6a20493fe8b50111ccbb8f16da56a0895f94ed9d21c207af7d64d  ./app/channel-server/LICENSE
@@ -133,7 +133,7 @@ fc6e2e647e1d9a4b7ed739d7a1f20bdcf2d7b23f96015c0dedf473923ce7f2fe  ./app/mods-har
 0f940b5f3010266730c2514daec8bb1b989afa9bfc0805c53c591de8eba61c60  ./app/mods-harness/src/session/bind.mjs
 622dc5a659649493db1668ff8808d5f637c378e39f4842d4db143afed6921d31  ./app/mods-harness/src/session/core.js
 0b671007e69bcf7942a8ac5e7d9d3f835b9249a0781cb09365d0ad972df09fb7  ./app/mods-harness/src/session/index.js
-62132230e92391e456b5daa5585ab485b1c29964d93bc8b1bc5745edfcd40cf9  ./app/mods-harness/src/session/lib/jevroute.js
+396b68f65230ddfa6d72bca66c93dc9751d26b9783e59ba5c5f736f9a537e36e  ./app/mods-harness/src/session/lib/jevroute.js
 195bdf4c509f93bfe2433900dbacc37d69ab81eab3bb4f6b0142f41a34dd03de  ./app/mods-harness/src/tools/index.js
 e51f37368c50bc1be5443fcdb174a573c93b0e93c5a116115391541d3537930d  ./app/mods-harness/src/tools/lib/progress.js
 024d0a95a9d6976631acc65bca9cebc7f22b9ec9125041437074c3d5985d0e4d  ./app/mods-harness/src/ui/index.js
@@ -172,8 +172,8 @@ bfdafc4311945489343441e2229f0f6de04ab749d6188ca333d996b21c74e5d8  ./app/mods-har
 f2f21012c06f078e863d3022de7defdbabe06e73aa257c2fdf982550fb1295ae  ./install.sh
 89c5de2d1e1abead8367fb9898fdd4d2d376c44c4a99f5cad0948059dd32f1a3  ./lib/record.py
 b2ae12e0fa659847eaac428cd31fc5710938118b433991def3de90c4bc9a58a9  ./lib/rooms.py
-9312920f885d8a77d13e6f40ae8c55fda6e36dda08e15debefd0a14e25c96fd7  ./lib/route_judge.py
-63c385288b420a4d578b7349444b40f81bbe8258d92f9da34eb217d3ee496877  ./lib/slackmod_config.py
+cebb0b25809e619c06c203ee360b1ccde6b067a4961a0f4a3c25adb8d1d2a869  ./lib/route_judge.py
+e4dcfd2148e0fbb58507c274a0c5c58340a96f8fcdc44dd43dde6a5622a53cd6  ./lib/slackmod_config.py
 d99fd0f9d7ac29675a3aab73a262a82445718181f7e4e67b13ccf1ae562d80e6  ./slack-app-manifest.json
 d88bc68a392511f521c948d9ad5b29b8de8c115a62366b47ab3df7a2abc7f8f0  ./templates/main-contract-solo.md
 53368ca12450526a5573708230c61bdded54b00fb6d87945c8d87b2454bafd28  ./templates/main-contract.md

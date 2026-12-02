@@ -496,7 +496,7 @@ BUNDLED_JUDGE = 'bundled'                   # the example judge this kit install
 # (--key-file on its argv) — never in the bot's environment, so the bot's Bash, its child sessions and `env` do not carry it.
 # Programs of the same account can still read the file: use a judge-only key with a spend limit.
 JUDGE_KEY_FILE = 'route-judge.key'
-BUNDLED_JUDGE_TIMEOUT_MS = 5000             # the harness's cap: a network judge needs more than the 1500 ms default
+BUNDLED_JUDGE_TIMEOUT_MS = 8000             # the harness lets only this judge wait 8000 ms (lib/jevroute.js JEV_BUNDLED_MAX_MS) — Haiku via Claude Code 2.6–4.1 s (12-02)
 # the fix line for a pass.sh that no longer matches its pin (harness.json policyOptions → the runner's block message · doctor [13]) ·
 # names the folder holding MANIFEST.txt: the unzipped bundle itself, or slackmod/ inside the public repo (its top install.sh is
 # the setup wizard, which does not re-pin) — VM 10-26 measured the repo shape

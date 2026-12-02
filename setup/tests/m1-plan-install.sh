@@ -188,11 +188,11 @@ print("ABSENT" if j is None else "%s|%s|%s|%s" % (j["mode"], j["argv"][0] == h["
 dl14() { grep -c '^SM_EXTRA_ENV_DOTENV=' "$H/.slackmod/bots/$1/launch.sh"; }
 new_home; mk_setup "$T/s14a.json" "d['router'] = {'mode': 'on', 'judge': 'bundled'}"
 plan_run "$T/s14a.json"; OUT14="$OUT"
-want="on|True|-I $H/.slackmod/lib/route_judge.py --key-file $H/.slackmod/bots/lead/slack/route-judge.key|5000"
-wantw="on|True|-I $H/.slackmod/lib/route_judge.py --key-file $H/.slackmod/bots/watch/slack/route-judge.key|5000"
+want="on|True|-I $H/.slackmod/lib/route_judge.py --key-file $H/.slackmod/bots/lead/slack/route-judge.key|8000"
+wantw="on|True|-I $H/.slackmod/lib/route_judge.py --key-file $H/.slackmod/bots/watch/slack/route-judge.key|8000"
 [ $RC -eq 0 ] && [ "$(jr14 lead)" = "$want" ] && [ "$(jr14 watch)" = "$wantw" ] && [ -s "$H/.slackmod/lib/route_judge.py" ] && [ "$(mode_of "$H/.slackmod/lib/route_judge.py")" = 644 ] \
   && [ "$(dl14 lead)" = 0 ] && ! grep -q 'ROUTE_JUDGE' "$H/.slackmod/bots/lead/launch.sh" "$H/.slackmod/bots/lead/slack/.env" && [ ! -e "$H/.slackmod/bots/lead/slack/route-judge.key" ] \
-  && ok "⑭a router on + bundled → jev_route on · [python, -I, ~/.slackmod/lib/route_judge.py, --key-file, <bot>/slack/route-judge.key] · 5000 ms (each bot its own file) · judge installed 0644 · launch.sh names no judge key · no key file yet" \
+  && ok "⑭a router on + bundled → jev_route on · [python, -I, ~/.slackmod/lib/route_judge.py, --key-file, <bot>/slack/route-judge.key] · 8000 ms (each bot its own file) · judge installed 0644 · launch.sh names no judge key · no key file yet" \
   || { no "⑭a rc=$RC got $(jr14 lead) want $want · dotenv $(dl14 lead)"; printf '%s\n' "$OUT" | tail -3; }
 # the key's bait cell: a fake key typed into «slackmod set-judge-key» lands in the bot's key file once (0600) and nowhere else
 FAKEJ="sk-""ant-api00-JUDGEBAITJUDGEBAITJUDGEBAIT-0000"

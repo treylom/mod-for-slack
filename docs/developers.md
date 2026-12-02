@@ -177,7 +177,7 @@ herdr 안에서는 세션 대신 herdr 작업공간 하나에 탭 두 개로 엽
 - **하위 세션 쓰기** — 여러 단계가 걸리는 일은 그 스레드 전용 하위 세션을 새 창에 열어 맡깁니다. 설치 마법사의 «하위 세션 쓰기» 를 끄면(`children: false`) 하위 없이 봇 본 창에서 합니다.
 - **하위 세션의 기억** — 하위 세션은 Claude Code 의 기억(`~/.claude/projects/…/memory` · `~/.claude/CLAUDE.md` · 봇 폴더의 `CLAUDE.md`)에 직접 쓰지 못합니다. 하위는 결과만 보고하고, 남길지는 본 봇이 정합니다.
 - **하위 라우터(선택 · 기본 끔)** — 주인이 봇에게 쓴 글이 다른 스레드에서 일하는 하위 세션의 일이면, 판정 모델이 그 하위를 골라 같이 넘겨 줍니다(봇도 그 글을 그대로 받음). 설정 `"router": {"mode": "off" | "shadow" | "on", "judge": "bundled" | ["명령", "낱말", …]}` — `shadow` = 고르기만 하고 기록 · `on` = 고른 하위에게도 넘김. `children: false` 면 쓰지 않고, 주인 사용자 ID 가 없으면 켜도 돌지 않습니다.
-- **동봉 판정기(`"bundled"`)** — `lib/route_judge.py` 가 판정 1번에 이 컴퓨터에 로그인된 Claude Code 를 1번 부릅니다(`claude -p --model haiku --effort medium` · 도구·MCP·설정 없이 · 키 필요 없음). 주인이 봇에게 쓴 글(최대 4,000자)과 하위 세션 설명이 Claude 로 나갑니다. 시간 한도 5초(넘으면 판정 없이 봇이 받음). (선택) Claude API 로 판정하려면 키를 `slackmod set-judge-key <봇>` 으로 넣습니다(화면에 안 보임 · 봇의 slack 폴더 `route-judge.key` 0600 · 봇 환경과 실행 줄엔 안 들어감).
+- **동봉 판정기(`"bundled"`)** — `lib/route_judge.py` 가 판정 1번에 이 컴퓨터에 로그인된 Claude Code 를 1번 부릅니다(`claude -p --model haiku --effort medium` · 도구·MCP·설정 없이 · 키 필요 없음). 주인이 봇에게 쓴 글(최대 4,000자)과 하위 세션 설명이 Claude 로 나갑니다. 시간 한도 8초(동봉 판정기만 · 넘으면 판정 없이 봇이 받음) · 하위 세션이 다른 스레드에서 일하는 동안에는 주인 글이 판정 시간만큼 늦게 봇에 닿음(만든 이의 맥 실측: 가운데 2.9초 · 가장 늦은 때 3.7초). (선택) Claude API 로 판정하려면 키를 `slackmod set-judge-key <봇>` 으로 넣습니다(화면에 안 보임 · 봇의 slack 폴더 `route-judge.key` 0600 · 봇 환경과 실행 줄엔 안 들어감).
 - **내 판정 명령** — 표준 입력 JSON `{v, boundary:"route1", body, dm, criteria: {"부모": …, "하위 A": …}, timeout_s}` → 표준 출력 한 줄 `{"ok": true, "probs": {라벨: 0~1, …}}`(못 고르면 `{"ok": false, "reason": "…"}`) · 시간 한도 1.5초. 넘기는 규칙(고정): 한 하위 ≥ 0.85 · 둘째 ≤ 0.10 · 부모 ≤ 0.10.
 
 키 파일에 대한 주의는 아래 «알아 둘 점»에 있습니다.

@@ -17,7 +17,9 @@ the owner wrote to the bot (up to 4000 characters) and the child sessions' descr
 Default (12-02): when the key file is missing or empty, the logged-in Claude Code on this computer judges instead — one
 «claude -p --model haiku --effort medium» with no tools, no MCP servers, no settings and no saved session, the same prompt on
 stdin (codes add no-claude · cli-error). The API key is optional: put one in and the API call above is used. Measured 12-02 on
-the maker's Mac: 10 calls, median 2.56 s, max 3.03 s (the harness gives about 4 s).
+the maker's Mac: the bare call 10 times, median 2.56 s, max 3.03 s; this program end to end 30 times, max 4.11 s (one
+timeout at the old 5000 ms cap) — so the harness lets this judge alone wait 8000 ms (lib/jevroute.js JEV_BUNDLED_MAX_MS ·
+about 7 s for the call; 20 of 20 answered there). Other judge commands keep the 300–5000 ms bounds.
 Standard library only · python 3.8+.
 """
 import json
