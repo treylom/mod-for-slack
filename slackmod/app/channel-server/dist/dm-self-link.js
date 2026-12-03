@@ -38,7 +38,7 @@ export function isStatusPost(m) {
     if (!m.bot_id)
         return false;
     const text = typeof m.text === 'string' ? m.text.trim() : '';
-    return text.length > 0 && text.length <= 60 && /^(⏳|✔|✅|:hourglass(_flowing_sand)?:|:heavy_check_mark:)/u.test(text);
+    return text.length > 0 && text.length <= 60 && /^(⏳|✔|:hourglass(_flowing_sand)?:|:heavy_check_mark:)/u.test(text);
 }
 /** Newest post of the thread that is not a bot status line, or undefined. */
 export function newestThreadPost(messages) {
@@ -51,10 +51,22 @@ export function newestThreadPost(messages) {
     }
     return best;
 }
+/** The promise's value, or undefined once `ms` has passed (a late rejection is swallowed). */
+function withDeadline(p, ms) {
+    if (ms <= 0) {
+        p.catch(() => { });
+        return Promise.resolve(undefined);
+    }
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve(undefined), ms); });
+    return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
 /**
  * Step 1: the stand-in line (link to the thread's newest real post), or '' when
  * the thread cannot be read in time. Slack returns replies oldest first, so
- * every page is read (at most `maxPages` × 200 posts, within `budgetMs`).
+ * every page is read (at most `maxPages` × 200 posts). The whole read is held
+ * to `budgetMs`: each call races the time left, so a stalled or rate-limited
+ * call never holds the reply longer than that.
  */
 export async function standInLine(web, a) {
     if (!a.base)
@@ -68,7 +80,8 @@ export async function standInLine(web, a) {
         for (let page = 0; page < (a.maxPages ?? 10); page++) {
             if (now() - t0 > budget)
                 return '';
-            const r = (await web.conversations.replies({ channel: a.channel, ts: a.threadTs, limit: 200, ...(cursor ? { cursor } : {}) }));
+            const left = budget - (now() - t0);
+            const r = (await withDeadline(web.conversations.replies({ channel: a.channel, ts: a.threadTs, limit: 200, ...(cursor ? { cursor } : {}) }), left));
             if (!r || r.ok === false)
                 return '';
             all.push(...(r.messages ?? []));

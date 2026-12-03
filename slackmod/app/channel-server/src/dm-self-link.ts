@@ -44,7 +44,7 @@ export interface ThreadMessage { ts?: unknown; text?: unknown; bot_id?: unknown 
 export function isStatusPost(m: ThreadMessage): boolean {
   if (!m.bot_id) return false;
   const text = typeof m.text === 'string' ? m.text.trim() : '';
-  return text.length > 0 && text.length <= 60 && /^(⏳|✔|✅|:hourglass(_flowing_sand)?:|:heavy_check_mark:)/u.test(text);
+  return text.length > 0 && text.length <= 60 && /^(⏳|✔|:hourglass(_flowing_sand)?:|:heavy_check_mark:)/u.test(text);
 }
 
 /** Newest post of the thread that is not a bot status line, or undefined. */
@@ -57,6 +57,14 @@ export function newestThreadPost(messages: readonly ThreadMessage[]): { ts: stri
   return best;
 }
 
+/** The promise's value, or undefined once `ms` has passed (a late rejection is swallowed). */
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  if (ms <= 0) { p.catch(() => {}); return Promise.resolve(undefined); }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
 export interface SelfLinkWeb {
   conversations: { replies(args: { channel: string; ts: string; limit?: number; cursor?: string }): Promise<unknown> };
   chat: { update(args: { channel: string; ts: string; text: string }): Promise<unknown> };
@@ -65,7 +73,9 @@ export interface SelfLinkWeb {
 /**
  * Step 1: the stand-in line (link to the thread's newest real post), or '' when
  * the thread cannot be read in time. Slack returns replies oldest first, so
- * every page is read (at most `maxPages` × 200 posts, within `budgetMs`).
+ * every page is read (at most `maxPages` × 200 posts). The whole read is held
+ * to `budgetMs`: each call races the time left, so a stalled or rate-limited
+ * call never holds the reply longer than that.
  */
 export async function standInLine(
   web: SelfLinkWeb,
@@ -80,8 +90,11 @@ export async function standInLine(
   try {
     for (let page = 0; page < (a.maxPages ?? 10); page++) {
       if (now() - t0 > budget) return '';
-      const r = (await web.conversations.replies({ channel: a.channel, ts: a.threadTs, limit: 200, ...(cursor ? { cursor } : {}) })) as
-        { ok?: boolean; messages?: ThreadMessage[]; response_metadata?: { next_cursor?: string } } | null;
+      const left = budget - (now() - t0);
+      const r = (await withDeadline(
+        web.conversations.replies({ channel: a.channel, ts: a.threadTs, limit: 200, ...(cursor ? { cursor } : {}) }),
+        left,
+      )) as { ok?: boolean; messages?: ThreadMessage[]; response_metadata?: { next_cursor?: string } } | null | undefined;
       if (!r || r.ok === false) return '';
       all.push(...(r.messages ?? []));
       cursor = r.response_metadata?.next_cursor || undefined;

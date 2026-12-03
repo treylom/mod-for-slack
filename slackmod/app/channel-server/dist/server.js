@@ -306,6 +306,10 @@ function main() {
     }
     // ---- Slack Web API (outbound) -----------------------------------------
     const web = new WebClient(env.SLACK_BOT_TOKEN);
+    // Thread read before a DM thread reply (dm-self-link.ts): its own client — short timeout, no
+    // retry, a rate-limited call fails at once — so the read can only drop the stand-in link,
+    // never hold the reply.
+    const dmLinkReadWeb = new WebClient(env.SLACK_BOT_TOKEN, { timeout: 2500, retryConfig: { retries: 0 }, rejectRateLimitedCalls: true });
     // 2026-10-19 owner-tag DM copy (owner-tag-copy.ts) — OFF unless this bot's .env sets
     // SLACK_OWNER_TAG_DM_COPY_CHANNEL. Owner id = ALLOWED_SLACK_USER_ID unless overridden.
     const ownerCopySetup = parseOwnerTagCopyConfig(env);
@@ -364,7 +368,7 @@ function main() {
         // DM thread reply link (dm-self-link.ts): a stand-in link to the thread's newest post goes on
         // the last chunk now; after the ack, one chat.update points it at the reply itself.
         const selfLink = dmSelfLink && isImTarget && threadTs !== undefined && workspaceUrl !== '';
-        const standIn = selfLink ? await standInLine(web, { base: workspaceUrl, channel: target, threadTs: threadTs }) : '';
+        const standIn = selfLink ? await standInLine(dmLinkReadWeb, { base: workspaceUrl, channel: target, threadTs: threadTs }) : '';
         try {
             const r = await postChunked(web, {
                 channel: target, thread_ts: threadTs, text: msg.text, reply_broadcast: broadcast,

@@ -1,12 +1,12 @@
-d07f9c0ea07960f75bb82bd9768fd46be5ea5e72458b19b011cda990f5b136d5  ./MANIFEST.txt
+0b04e885f9b57e716db1ddc37a45073745124645fb34cce85d3e6668e882b834  ./MANIFEST.txt
 8ccc0a5cee572f8c27c7a916b73bb6f9406da68bf23a5bf2eb346368e37a593a  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
-ebc4486a64cdcfad2a3fc42679a2cb3f632d44ac56aa05b0cfed889cc3c0c900  ./app/channel-server/BRIDGE-SOURCE.txt
+0b2daac8abdb3bac857db2ce35f31a423f95648b4c264f83d0a1746a340399db  ./app/channel-server/BRIDGE-SOURCE.txt
 ddc903a46fb6a20493fe8b50111ccbb8f16da56a0895f94ed9d21c207af7d64d  ./app/channel-server/LICENSE
 a6f6cf1ebfb13d24503b4d05abb59e7051124528bf37e9025b3ab4f9b2e07a7c  ./app/channel-server/dist/approval-button-bots.js
 9d5327431cb92c596bd86bf6e4bf4d244c597d0b4de3114c936f0aee7e5fc7d3  ./app/channel-server/dist/approval-button-receipt.js
 548a62a1a1e269eec5c6e4434015dc9769cb3a495b5fcf384b7ccfc3db51b521  ./app/channel-server/dist/config.js
-823dbb872452da246e7532a0060ce3a740b04e26e6b5d7f6b9210a386ece7b31  ./app/channel-server/dist/dm-self-link.js
+df0de2bdc08f23abba2431b5f350f4a7ddd4d6b7975f4cfd8b80981f5d162089  ./app/channel-server/dist/dm-self-link.js
 4258e2744537d8969589b9035c68317182635c24dc8132956cb0a1a1934130ed  ./app/channel-server/dist/dm-thread.js
 60e0a316178a0685f6098b2fc6b74fa1d032a1f62ffc87d120112fb7fe3f8dff  ./app/channel-server/dist/drop-notice.js
 1b9450837367fece2ba8761ff1eb1da09e321ce81fd22a810cf53aafaf149c86  ./app/channel-server/dist/inbound-files.js
@@ -18,7 +18,7 @@ da136897eaae4639658429fc74a9f93feb91031ef948f0a3fcb60130db412c4f  ./app/channel-
 4d1b34bc86042667079485bc82bb5bcd51548a300ffe590862c73ee1804d16a2  ./app/channel-server/dist/peercred.js
 65bb6cf630b38adcb18338c4af1937c1f5bbf5ecd2f054255860a873a943e2fa  ./app/channel-server/dist/pending-key.js
 53a0d04a484458f2c361c98958cffda8f94ae66a2783511eab8257d78654eee8  ./app/channel-server/dist/raw-log.js
-6c557a43d1f7a15856ffe3d3d03b9b53de0c2073b7d5a4514d01842e2be32dd6  ./app/channel-server/dist/server.js
+93112d632b779294abea544b54c6c3ca50756e8fdd21ab7588a2c7b27526afd7  ./app/channel-server/dist/server.js
 3baa4d49c2575c89ef08f2a3313334767f79728336a2a77a122033bc800bfe1f  ./app/channel-server/dist/singleton.js
 a78dd4b99a8c05d305e4b0dc64a05c8996591e2d31ce40704e392c6c9370c282  ./app/channel-server/dist/split-reply.js
 a3318182db5cfd3bbc958acb552821c3a53087e0b08fb4c55db87c73c0d9f3a9  ./app/channel-server/package-lock.json
@@ -26,7 +26,7 @@ a3318182db5cfd3bbc958acb552821c3a53087e0b08fb4c55db87c73c0d9f3a9  ./app/channel-
 6c3fe3f05ff023101caccfa13dbdb0152105c05a3953004c2fafcf92acf91989  ./app/channel-server/src/approval-button-bots.ts
 7b45592463369b1f2e22ab22ad4076764c4cf6dd346084b65df1d6c1d15d4b02  ./app/channel-server/src/approval-button-receipt.ts
 68dedbb9e929d0ea1791a5e1231e5ca3f6d2e4ed033c89215a1f313e3492b1b0  ./app/channel-server/src/config.ts
-7f948c5c7189ff17aa6a439d5fbbf0d2253c409c685c416b8ebb10800d79a3ba  ./app/channel-server/src/dm-self-link.ts
+f75490b05f2853b40f9dec05068c87487fc05bfe502d60abce18eddb756c348f  ./app/channel-server/src/dm-self-link.ts
 240d4a275023e5a0c6754e9ad03862e78705f30ca81429c3d3b8963cf822c809  ./app/channel-server/src/dm-thread.ts
 8ae389a2f979fa46650588416bb284c795a2ffe3c32a61c1da25d8cb786ff89b  ./app/channel-server/src/drop-notice.ts
 32c3f15da7023134ad2d47af2395dfaa4b31456dc4ab005265c01f01625bf06a  ./app/channel-server/src/inbound-files.ts
@@ -38,7 +38,7 @@ d71d0685958d7d2652f38add78c9cfec930cdb1357f5530b13f1e54a2b32b165  ./app/channel-
 0e7f17fdec3e5be292cedbf2482d1e4eb423464e6df8ab5f9e3e62b386a98953  ./app/channel-server/src/peercred.ts
 4ea3dd0ec8edf8a30879364d8fdc0ad3c495041333acfe55e71b03c947aa9710  ./app/channel-server/src/pending-key.ts
 165107ff1b424617dda9bf80c24cb4d5df9a5ecb1ea645170340bbc8525b4ff3  ./app/channel-server/src/raw-log.ts
-1117f09a4249da3910c44e63b40dccb8531cf682bace62ef0e21cd0686d17a55  ./app/channel-server/src/server.ts
+35796cb1b46c78480eb2a22c40548d4158da1db945d9b98bce37e2d956953897  ./app/channel-server/src/server.ts
 542d5205a4ebda7e3c244239c033e2f713b377448a039e2eac34ab80ddec26cf  ./app/channel-server/src/singleton.ts
 49e18a709185dd251cb08976f9913a40c1487e103881eb3cc135f7ded4c40bfc  ./app/channel-server/src/split-reply.ts
 8ed31a63821f920d883f0042da5c1125c98160f1624c5c75c6b034ac2c69f99b  ./app/channel-server/tsconfig.json
