@@ -125,6 +125,10 @@ SECTION_NAMES = tuple(s[0] for s in SECTIONS)
 # Why a NEW window: the wizard's own window is Claude Code (a bot name there is refused) and the bot-name alias loads in new shells.
 LEAD_START = '새 tmux 창을 열거나 새 Ubuntu 창을 열어서, {bot} 입력하기'
 START_MAC = '(맥은 Ubuntu 창 대신 새 터미널 창)'
+# 주인 12-03 00:40 «뭘 입력해야 하는 지 안나와 있는데요?» — the bot window's first two screens are English and the
+# cursor starts on «No, exit» (slackmod/bin/slackmod first_screens · measured 10-25): say it right after the start line.
+FIRST_SCREENS = ('처음 켤 때 봇 창에 영어 확인 창이 두 번 뜹니다(«Yes, I trust this folder» · «Yes, I accept») — 아래 화살표로 «Yes» 를'
+                 ' 고른 뒤 Enter 를 누르세요. 그냥 Enter 는 «No, exit» 라서 봇이 꺼집니다(처음 한 번만 묻습니다).')
 LECTURE_LATER = (
     ('slack', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지는 ' + LEAD_START.format(bot='lead') + '(Slack 없이 켜짐)'),
     ('children', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 과 함께 정합니다'),
@@ -180,6 +184,8 @@ def start_lines(st):
         else:
             line += ' — Slack 토큰을 넣은 뒤에 켜집니다'
         out.append(line)
+    if out:
+        out.append(FIRST_SCREENS)
     return out
 
 

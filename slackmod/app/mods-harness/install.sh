@@ -110,10 +110,10 @@ if [ "$BAD" = 1 ]; then
   if [ -n "$SUDO_PKGS" ]; then
     if [ "$OS" = Darwin ]; then
       command -v brew >/dev/null 2>&1 || say "  [Homebrew 가 없습니다 — https://brew.sh 의 한 줄을 먼저]"
-      say "  [관리자 권한이 필요할 수 있음]"
+      say "  [관리자 권한이 필요할 수 있음 — 비밀번호를 칠 때 화면에 글자가 안 보이는 것이 정상입니다 · 다 치고 Enter]"
       say "    brew install $SUDO_PKGS"
     else
-      say "  [sudo 묶음 — 관리자 비밀번호 1번 · 이 한 줄만 sudo]"
+      say "  [sudo 묶음 — 관리자 비밀번호 1번 · 이 한 줄만 sudo · 비밀번호를 칠 때 화면에 글자가 안 보이는 것이 정상입니다 · 다 치고 Enter]"
       say "    sudo apt-get update && sudo apt-get install -y $SUDO_PKGS ca-certificates"
     fi
   fi
@@ -130,6 +130,6 @@ PROMPT="/mods-setup:setup"
 [ -z "$SECTION" ] || PROMPT="$PROMPT --section $SECTION"
 [ "$RESUME" = 0 ] || PROMPT="$PROMPT --resume"
 say ""
-say "Claude Code 안에서 설치 마법사를 엽니다 — 처음 한 번 «이 폴더를 믿겠습니까?» 창이 뜨면 아래 화살표로 «Yes» 를 고른 뒤 Enter (그냥 Enter 는 «No, exit»(나가기)입니다)."
+say "Claude Code 안에서 설치 마법사를 엽니다 — 처음 한 번 영어 확인 창(«Yes, I trust this folder» / «No, exit»)이 뜨면 아래 화살표로 «Yes, I trust this folder» 를 고른 뒤 Enter 를 누르세요(그냥 Enter 는 «No, exit» 라서 마법사가 열리지 않습니다)."
 say "  $CLAUDE_BIN --plugin-dir $ROOT/setup \"$PROMPT\""
 exec env MODS_SETUP_REPO="$ROOT" "$CLAUDE_BIN" --plugin-dir "$ROOT/setup" "$PROMPT"

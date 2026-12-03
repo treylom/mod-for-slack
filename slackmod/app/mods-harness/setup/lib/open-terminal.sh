@@ -102,7 +102,7 @@ continue_text() {
 # made by open-terminal.sh --continue — runs in the new window: the setup wizard's postponed steps, in the bot's own folder
 cd '$WD' 2>/dev/null || cd "\$HOME"
 echo "== $BOT 설치 이어 하기: 이 폴더에서 Claude Code 를 엽니다 — 미뤄 둔 칸(업무 묻기 · 작업 폴더 · 추천 …)을 이어서 묻습니다 =="
-echo "(처음 한 번 «이 폴더를 믿겠습니까?» 창이 뜨면 믿음을 고르세요 · 끝나면 /exit)"
+echo "(처음 한 번 영어 확인 창이 뜨면 아래 화살표로 «Yes, I trust this folder» 를 고른 뒤 Enter — 그냥 Enter 는 «No, exit» 라서 닫힘 · 끝나면 /exit)"
 MODS_SETUP_REPO='$REPO_DIR'; export MODS_SETUP_REPO
 exec '$CLAUDE_CMD' --plugin-dir '$SETUP_DIR' "/mods-setup:setup --resume"
 EOS

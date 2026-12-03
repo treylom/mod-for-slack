@@ -1,4 +1,4 @@
-0b04e885f9b57e716db1ddc37a45073745124645fb34cce85d3e6668e882b834  ./MANIFEST.txt
+e56a48ba947517ec0af1aa9b352deb22918a18d284eae0bfde2a7c9271d453ea  ./MANIFEST.txt
 8ccc0a5cee572f8c27c7a916b73bb6f9406da68bf23a5bf2eb346368e37a593a  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
 0b2daac8abdb3bac857db2ce35f31a423f95648b4c264f83d0a1746a340399db  ./app/channel-server/BRIDGE-SOURCE.txt
@@ -46,8 +46,8 @@ dad2a63d113149d35c4a4265b75a82b2b28ef2392ee4dab16297de9d80edc5b1  ./app/mods-har
 3e3fd8bcd179944a2c40e845523d1f8f4f4eb05ed571f336e58c5f1d733feeb6  ./app/mods-harness/.claude-plugin/plugin.json
 6b0314a57f8c84971209a0cad132252e30cb98a3501fa8248d45d787dd111ea0  ./app/mods-harness/hooks/hooks.json
 609daae64758ff8ee48ea211dba956dfdb69d4259c63830bd6900dc9f4ce95f0  ./app/mods-harness/hooks/register.js
-c81ca812518983f0f73ea61874aa22c059680357cacd64f0f688000bbd539eeb  ./app/mods-harness/install.sh
-f416d0a947ef9c1ce1cae73694149fc05f3f44d5c21e0f898e31ec3e3332de7f  ./app/mods-harness/public/allowed-public-names.txt
+5e13a0b40e54b992601de7c59a42076f3f9e613508190c3237407b07afafe1bd  ./app/mods-harness/install.sh
+e87a0afda3b8466d63fbbd3b86e45fd726412027164256092522a2fa76853367  ./app/mods-harness/public/allowed-public-names.txt
 e1f531e637c049df8ad7ef8f41b56239a405dba559792cf2cc1257673cf09921  ./app/mods-harness/public/check-public-meta.sh
 ee825639e9ace3f34b7f27eed31677449e092cb82c5fd818866465f6d6047f0b  ./app/mods-harness/public/km-changelog.py
 7de3bcb16caba20eac953f52b22a2e330a250f88f47e15e5989c676e4c02bf02  ./app/mods-harness/public/make-public.sh
@@ -75,15 +75,15 @@ e567a58395e8a47c43e37ca8a7240e6bf8512dda56fdce5d2da700a02a69c07b  ./app/mods-har
 cb727dc4740d8387c9be73e72ffb5018b8c0a59be6a03c7b54157060783f0580  ./app/mods-harness/setup/lib/doctor.sh
 8602c720a54f962dcd1ed02c0b91e3a66e9bfb08042f4e13f1d628aff81d8d22  ./app/mods-harness/setup/lib/envscan.py
 b929a9bab551bed1672152d796495d3afdd8c7264f05ae09e839ae40fee4de37  ./app/mods-harness/setup/lib/find-installer.sh
-1dff5ec7beae1c7713dfab2145f895efa788431b5af7a2fccd7487883ac54930  ./app/mods-harness/setup/lib/history.py
+c3203a5926708e3734a3dfec96f881dc7be194dc636d1f3bbc428b6277279462  ./app/mods-harness/setup/lib/history.py
 e98a82829909559376df382d16364c4cc4540205feb841da4ed1f9fa64e671e0  ./app/mods-harness/setup/lib/import.sh
 570853c9032e0c293026ef03b4f2d3d3a6d155b9256fa3f332b1c3b44ecfa5c0  ./app/mods-harness/setup/lib/models.py
-76bafd21a24952215c23b4602fb37cd17351dd425e4d360fdf25cfd79b68d979  ./app/mods-harness/setup/lib/open-terminal.sh
+c18dc30008cae2ff2b515bb37d198e468f2e1177f0234058eda833678d9bef61  ./app/mods-harness/setup/lib/open-terminal.sh
 e02b5520443e9b22c7bfebcf8fe6864cdf79449c9449c2de794b5591b623527b  ./app/mods-harness/setup/lib/opencodex.py
 8857d7c2aa68698cf1263e0a312f727e4158f21784d54ebed3e2a20b6fd61c04  ./app/mods-harness/setup/lib/optional.sh
 46d4bddcb5c04bebcf7abcee3cfd8cb7f45cca77be9ea1543f5015ea9ba2cc10  ./app/mods-harness/setup/lib/persona-check.py
 164a26efaaa18e123e6a7ed4be6a04c8e25e2753211bd9cdfb756479c42158ed  ./app/mods-harness/setup/lib/persona-fill.py
-2733a23019364ad6df9f2ae5ebd7f010ddb6889e5a566362d24c96c3af943e05  ./app/mods-harness/setup/lib/plan.py
+92ec30abaaedb546c4070538f268a80acc95e115f7923f127a5345ffeb7b48d4  ./app/mods-harness/setup/lib/plan.py
 15d18c56d40a33a0e20719d7db93bd0507c6f610f9e02dcd98a66779a95f8ea0  ./app/mods-harness/setup/lib/projects.py
 73967cf564c84d008027b5b826392e49c6ce1be6c2b16680029a3d55714d26bb  ./app/mods-harness/setup/lib/recommend.py
 4b7c078b5577daed9fb944698061ced37f94d8204d9796393309c3ca91d8471e  ./app/mods-harness/setup/lib/role-default.sh

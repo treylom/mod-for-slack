@@ -151,7 +151,7 @@ got="$(q "$T/env-off.json" 'd["memory"]["auto"]') $(q "$T/env-broken.json" 'd["m
 
 # ── history ──
 run_tool "$EH" "$T/notice.txt" "$T/bin-empty" "" "$LIB/history.py" --notice; fp_check history-notice
-grep -q '^설치 도우미가 이 컴퓨터의 Claude Code 대화 기록을 읽어 숫자만 셉니다 — .*«기록 읽지 않기»를 고르세요\.$' "$T/notice.txt" && [ "$(wc -l < "$T/notice.txt" | tr -d ' ')" = 1 ] \
+grep -q '^설치 도우미가 이 컴퓨터의 Claude Code 대화 기록을 읽어 숫자만 셉니다 — .*«읽지 않기»를 고르세요\.$' "$T/notice.txt" && [ "$(wc -l < "$T/notice.txt" | tr -d ' ')" = 1 ] \
   && ok "history --notice: the notice line only" || { no "history notice"; cat "$T/notice.txt"; }
 run_tool "$FH" "$T/hist.json" "$T/bin-empty" "" "$LIB/history.py" --home "$FH" --days 30 --now "$NOW"; fp_check history-full
 got="$(q "$T/hist.json" '"|".join(map(str,[d["read"],d["days"],d["sessions"],d["folders"],d["tools"],d["exts"],d["kinds"],d["skipped_lines"]]))')"

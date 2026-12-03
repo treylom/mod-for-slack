@@ -111,7 +111,7 @@ grep -F '순서: ⓪ 7번 0' "$SK" | grep -qF 'plan.py" FILE --out' && ok "⑦b 
 awk '/^## 5\./{f=1;next} /^## /{f=0} f' "$SK" | grep -qF '마크다운 표 하나' && ok "⑦c SKILL 5: the summary is one markdown table" || no "⑦c summary table"
 s1="$(awk '/^## 1\. 감지·가져오기/{f=1;next} /^## /{f=0} f' "$SK")"; s5="$(awk '/^## 5\./{f=1;next} /^## /{f=0} f' "$SK")"
 printf '%s\n' "$s1" | grep -qF '표는 질문 전에 별도 글로' && printf '%s\n' "$s1" | grep -qF '| 종류 | 이름 | 짧은 설명 |' \
-  && printf '%s\n' "$s5" | grep -qF '표는 질문 전에 별도 글로' && printf '%s\n' "$s5" | grep -qF '같은 말만 하는 것은 금지' && printf '%s\n' "$s1" | grep -qF '도구 호출 없이 끝냅니다' && printf '%s\n' "$s5" | grep -qF '도구 호출 없이 끝냅니다' && printf '%s\n' "$s1" | grep -qF '전부 / 고르기 / 안 가져오기 중 하나를 적어 주세요' && printf '%s\n' "$s5" | grep -qF '설치 / 고치기 / 그만 중 하나를 적어 주세요' \
+  && printf '%s\n' "$s5" | grep -qF '표는 질문 전에 별도 글로' && printf '%s\n' "$s5" | grep -qF '같은 말만 하는 것은 금지' && printf '%s\n' "$s1" | grep -qF '도구 호출 없이 끝냅니다' && printf '%s\n' "$s5" | grep -qF '도구 호출 없이 끝냅니다' && printf '%s\n' "$s1" | grep -qF '대화 입력창에 전부 / 고르기 / 안 가져오기 가운데 하나를 적고 Enter' && printf '%s\n' "$s5" | grep -qF '대화 입력창에 설치 / 고치기 / 그만 가운데 하나를 적고 Enter' \
   && ! printf '%s\n' "$s1$s5" | grep -qF '아무 글이나' \
   && ! awk '/^## 2\./{f=1;next} /^## /{f=0} f' "$SK" | grep -qF '표는 질문 전에 별도 글로' \
   && ok "⑦f SKILL 1·5: import and summary tables go out as their own response that ends with no tool call, asking for the step's choice in words (no extra «네») · «showed it» without a table is banned · bait: not in 2" \
@@ -120,7 +120,7 @@ awk '/^## 10\. 끝 말/{f=1;next} /^## /{f=0} f' "$SK" | grep -qF '도구 호출
   && ! awk '/^## 9\. /{f=1;next} /^## /{f=0} f' "$SK" | grep -qF '원본 지문 전후' \
   && ok "⑦g SKILL 10: the closing message is a response with no tool call and carries import.sh's last two lines · bait: not in 9" || no "⑦g closing lines"
 awk '/^## 이어 하기/{f=1;next} /^## /{f=0} f' "$SK" | grep -qF 'plan.py" ~/.slackmod/setup.json' && ok "⑦d resume checks setup.json with plan.py first" || no "⑦d resume check"
-grep -qF '아래 화살표로 «Yes»' "$REPO_ROOT/install.sh" && ! grep -qF '믿음을 고르세요' "$REPO_ROOT/install.sh" \
+grep -qF '아래 화살표로 «Yes, I trust this folder» 를 고른 뒤 Enter' "$REPO_ROOT/install.sh" && ! grep -qF '믿음을 고르세요' "$REPO_ROOT/install.sh" \
   && ok "⑦e install.sh: trust window line says arrow down to «Yes» (plain Enter = exit) · old wording gone" || no "⑦e trust line"
 
 echo "m4-entry: PASS $PASSN · FAIL $FAIL"

@@ -21,7 +21,7 @@ import time
 
 NOTICE = ('설치 도우미가 이 컴퓨터의 Claude Code 대화 기록을 읽어 숫자만 셉니다 — 자주 일한 폴더, 자주 쓴 도구, 자주 고친 파일 종류. '
           '글 내용은 저장하지도 보여 주지도 않고, 숫자는 추천과 작업 폴더 후보에만 씁니다. '
-          '원하지 않으시면 «기록 읽지 않기»를 고르세요.')
+          '원하지 않으시면 «읽지 않기»를 고르세요.')
 SECRET_SHAPE = re.compile(r'(?<![A-Za-z0-9])(xox[abprs]-|xapp-|sk-[A-Za-z0-9_-]{10,}|ghp_|gho_|ghs_|github_pat_|AKIA[0-9A-Z]{8}|AIza[0-9A-Za-z_-]{10})')
 TOOL_NAME = re.compile(r'^[A-Za-z0-9_.:-]{1,120}$')
 EXT_SHAPE = re.compile(r'^\.[A-Za-z0-9_+-]{1,10}$')

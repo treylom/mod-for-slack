@@ -69,7 +69,8 @@ TM has-session -t "=lead" && no "① stop: session still there" || { printf '%s'
 # ③ the end screen's words (주인 12-02 17:57): one sentence, the same everywhere it is shown · the old «이 터미널에서» wording is gone
 PL="$SETUP_DIR/lib/plan.py"; SK="$SETUP_DIR/skills/mods-setup/SKILL.md"; DR="$SETUP_DIR/lib/doctor.sh"
 sl="$(python3 -I -B "$PL" "$H/.slackmod/setup.json" --start-line --home "$H" 2>&1)"; slrc=$?
-if [ $slrc -eq 0 ] && [ "$sl" = "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 없이 켜집니다" ] \
+FS="처음 켤 때 봇 창에 영어 확인 창이 두 번 뜹니다(«Yes, I trust this folder» · «Yes, I accept») — 아래 화살표로 «Yes» 를 고른 뒤 Enter 를 누르세요. 그냥 Enter 는 «No, exit» 라서 봇이 꺼집니다(처음 한 번만 묻습니다)."
+if [ $slrc -eq 0 ] && [ "$sl" = "$(printf '%s\n' "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 없이 켜집니다" "$FS")" ] \
    && python3 -I -B "$PL" --lecture-skips | grep -qF "봇은 lead 하나로 만듭니다(설치 뒤 ${S} — Slack 에 잇기 전에는 Slack 없이 켜짐)" \
    && python3 -I -B "$PL" "$H/.slackmod/setup.json" --pending --home "$H" | grep -qF "Slack 앱을 만들고 잇습니다 — 그때까지는 $S(Slack 없이 켜짐) · 다시 열기:" \
    && grep -qF "지금은 Slack 을 잇지 않음 — ${S} = Slack 없이 켜짐)" "$DR" \
@@ -128,5 +129,5 @@ if [ $RC -eq 5 ] && printf '%s' "$OUT" | grep -q 'lead: Slack 토큰이 아직 �
   ok "② negative pair: Slack chosen + no token → rc 5 · set-token line · no session · claude not run (never quietly without Slack)"
 else no "② rc=$RC"; printf '%s\n' "$OUT" | tail -3; fi
 sl="$(python3 -I -B "$PL" "$H/.slackmod/setup.json" --start-line --home "$H" 2>&1)"
-[ "$sl" = "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 토큰을 넣은 뒤에 켜집니다" ] && ok "② Slack chosen: the same sentence · «Slack 토큰을 넣은 뒤에 켜집니다»" || no "② start-line: [$sl]"
+[ "$sl" = "$(printf '%s\n' "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 토큰을 넣은 뒤에 켜집니다" "$FS")" ] && ok "② Slack chosen: the same sentence · «Slack 토큰을 넣은 뒤에 켜집니다»" || no "② start-line: [$sl]"
 finish

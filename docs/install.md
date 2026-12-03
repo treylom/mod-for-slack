@@ -67,13 +67,13 @@ flowchart LR
 ## 내려받기와 설치 마법사
 
 ```bash
-git clone <이 저장소 주소> mod-for-slack && cd mod-for-slack
+git clone https://github.com/treylom/mod-for-slack mod-for-slack && cd mod-for-slack
 bash install.sh
 ```
 
 `install.sh` 는 먼저 필요한 프로그램을 점검합니다. 빠진 것이 있으면 깔 명령을 보여 주고 멈춥니다 — 그 명령으로 깐 뒤 `bash install.sh` 를 다시 치세요.
 
-점검을 통과하면 Claude Code 안에서 **설치 마법사**가 시작됩니다. 처음 한 번 «이 폴더를 믿겠습니까?» 창이 뜨면 아래 화살표로 «Yes» 를 고른 뒤 Enter 를 누르세요. 그냥 Enter 는 «No, exit»(나가기)입니다.
+점검을 통과하면 Claude Code 안에서 **설치 마법사**가 시작됩니다. 처음 한 번 영어 확인 창(«Yes, I trust this folder» / «No, exit»)이 뜨면 아래 화살표로 «Yes, I trust this folder» 를 고른 뒤 Enter 를 누르세요. 그냥 Enter 는 «No, exit» 라서 마법사가 열리지 않습니다.
 
 마법사는 쉬운 말로 한 번에 한 가지씩 묻습니다. 대략 이런 순서입니다.
 

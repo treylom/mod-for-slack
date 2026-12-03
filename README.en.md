@@ -112,7 +112,7 @@ This setup helper assumes **a computer that already has Claude Code**. If you do
 ### Download and install (macOS · WSL Ubuntu · Linux)
 
 ```bash
-git clone <this repository's URL> mod-for-slack && cd mod-for-slack
+git clone https://github.com/treylom/mod-for-slack mod-for-slack && cd mod-for-slack
 bash install.sh
 ```
 

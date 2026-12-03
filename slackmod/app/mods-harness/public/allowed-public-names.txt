@@ -6,6 +6,7 @@ https://github.com/owner/ThisCode
 https://github.com/owner/ThisCodex
 https://github.com/owner/team-harness
 https://github.com/owner/slackmod
+https://github.com/owner/mod-for-slack
 https://github.com/owner/cc-codex-easyinstall
 team-harness
 2026-08-01-team-harness-followup

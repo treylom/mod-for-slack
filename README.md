@@ -112,7 +112,7 @@ mod-for-slack 은 이 두 가지를 이렇게 씁니다.
 ### 내려받고 설치하기 (macOS · WSL Ubuntu · Linux)
 
 ```bash
-git clone <이 저장소 주소> mod-for-slack && cd mod-for-slack
+git clone https://github.com/treylom/mod-for-slack mod-for-slack && cd mod-for-slack
 bash install.sh
 ```
 
