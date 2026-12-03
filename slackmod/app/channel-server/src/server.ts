@@ -39,6 +39,8 @@ import { LineReader } from './line-reader.js';
 import { postChunked } from './split-reply.js';
 import { pickInboundDoneKey } from './pending-key.js';
 import { dmBroadcastDefault, inboundThreadTs, resolveReplyThreading } from './dm-thread.js';
+import { DM_SELF_LINK_RESERVE, dmSelfLinkEnabled, pointAtSelf, standInLine } from './dm-self-link.js';
+import { SLACK_CHUNK_LIMIT } from './split-reply.js';
 import { createOwnerTagCopier, parseOwnerTagCopyConfig } from './owner-tag-copy.js';
 import { verifyPeerIsSelf } from './peercred.js';
 import { logRaw, rawRecord, type RawSlackEvent } from './raw-log.js';
@@ -109,8 +111,10 @@ function main(): void {
   const dropNoticeStatePath = join(homedir(), '.claude-state', `bridge-drop-notice-${botName}.json`);
   const dropNotifier = new DropNotifier(dropNoticeStatePath);
   const dropNoticeEnabled = (env.SLACK_DROP_NOTICE ?? process.env.CLAUDE_CHANNEL_DROP_NOTICE) === '1';
-  // 2026-10-18: a threaded DM reply is also shown in the DM (notification) unless this bridge's .env sets 0.
+  // A threaded DM reply stays in the thread (no copy in the DM body) unless this bridge's .env sets 1.
   const dmReplyBroadcast = dmBroadcastDefault(env.SLACK_DM_REPLY_BROADCAST, process.env.CLAUDE_CHANNEL_DM_REPLY_BROADCAST);
+  // A threaded DM reply ends with a link to itself (dm-self-link.ts) unless this bridge's .env sets 0.
+  const dmSelfLink = dmSelfLinkEnabled(env.SLACK_DM_SELF_LINK, process.env.CLAUDE_CHANNEL_DM_SELF_LINK);
   // 2026-10-22: notice for an allowed peer's post without a mention ('bot-no-mention') —
   // its own switch and its own rate-limit state, never sharing the allowlist notice's budget.
   const noMentionNotifier = new DropNotifier(join(homedir(), '.claude-state', `bridge-drop-notice-nomention-${botName}.json`));
@@ -165,6 +169,9 @@ function main(): void {
   // value would silently drop every channel message (fail closed), which is
   // safe but undiagnosable.
   let botUserId = '';
+  // Workspace address from the same `auth.test` (https://<team>.slack.com/) — message links
+  // in DM thread replies are built from it; empty = no link line.
+  let workspaceUrl = '';
   // Threads THIS bot is already part of (root ts). Follow-ups inside such a
   // thread pass the target gate without re-mentioning the bot — but only for
   // threads this bridge itself was pulled into, so with several bridge bots
@@ -356,9 +363,10 @@ function main(): void {
     const target = msg.channel ?? lastInboundChannel ?? primaryChannelId;
     // 겹1: strip a model-supplied thread_ts on a DM target unless it is one a
     // real DM inbound actually carried — since 2026-10-18 that includes the
-    // DM message's own ts, so a DM reply goes into that message's thread and
-    // is broadcast into the DM (dm-thread.ts). Never touches non-DM targets —
-    // msg.thread_ts passes through unchanged there and is never broadcast.
+    // DM message's own ts, so a DM reply goes into that message's thread
+    // (not copied into the DM body unless the bridge .env turns that on —
+    // dm-thread.ts). Never touches non-DM targets — msg.thread_ts passes
+    // through unchanged there and is never broadcast.
     const isImTarget = channelKindByChannel.get(target) === 'im';
     const { threadTs, broadcast } = resolveReplyThreading({
       isImTarget,
@@ -367,14 +375,29 @@ function main(): void {
       requestedBroadcast: msg.reply_broadcast,
       dmBroadcastDefault: dmReplyBroadcast,
     });
+    // DM thread reply link (dm-self-link.ts): a stand-in link to the thread's newest post goes on
+    // the last chunk now; after the ack, one chat.update points it at the reply itself.
+    const selfLink = dmSelfLink && isImTarget && threadTs !== undefined && workspaceUrl !== '';
+    const standIn = selfLink ? await standInLine(web, { base: workspaceUrl, channel: target, threadTs: threadTs! }) : '';
     try {
-      const r = await postChunked(web, { channel: target, thread_ts: threadTs, text: msg.text, reply_broadcast: broadcast });
+      const r = await postChunked(web, {
+        channel: target, thread_ts: threadTs, text: msg.text, reply_broadcast: broadcast,
+        ...(selfLink ? { limit: SLACK_CHUNK_LIMIT - DM_SELF_LINK_RESERVE } : {}),
+        ...(standIn ? { lastSuffix: standIn } : {}),
+      });
       if (!r.ok) {
         const note = r.sent === 0 ? `reply NOT sent (0/${r.total} chunks)` : `reply partially sent: ${r.sent}/${r.total} chunks`;
         sendAck(socket, msg.req_id, false, `${r.error} — ${note}`);
         return;
       }
       sendAck(socket, msg.req_id, true);
+      // After the ack, fire-and-forget: a failed update leaves the stand-in link and never
+      // changes what the session was told.
+      if (selfLink && r.lastTs && r.lastBody !== undefined) {
+        const lastTs = r.lastTs;
+        void pointAtSelf(web, { base: workspaceUrl, channel: target, threadTs: threadTs!, lastTs, lastBody: r.lastBody })
+          .then((ok) => { if (!ok) log('dm-link', `update of ${lastTs} failed — ${standIn ? 'stand-in link kept' : 'no link line'}`); });
+      }
       // Owner-tag DM copy: after the original is posted and acknowledged; fire-and-forget, never
       // throws, never changes what the session was told (owner-tag-copy.ts).
       void copyToOwnerDm({ target, isDmTarget: isImTarget, text: msg.text, postedTs: r.firstTs });
@@ -729,8 +752,8 @@ function main(): void {
     // their thread_ts.
     // 2026-10-18 (maintainer decision: DM replies go in the DM message's own thread): the inbound's own ts
     // is registered too, so a reply echoing it lands in that message's
-    // thread; the notification the 2026-09-23 top-level rule protected now
-    // comes from reply_broadcast (dm-thread.ts).
+    // thread; the reply ends with a link to itself (dm-self-link.ts) instead
+    // of a copy in the DM body.
     if (event.channel_type === 'im') {
       rememberImInboundThreadTs(inboundThreadTs(event, ts));
     }
@@ -813,8 +836,8 @@ function main(): void {
         // must not fill up with bot answers). Since 2026-10-18 a DM works the
         // same way (maintainer decision: a DM reply goes in that message's thread — one DM message = one
         // thread); the notification a threaded DM reply used to lose (the
-        // 2026-09-23 reason for top-level DM replies) now comes from
-        // reply_broadcast in handleReply (dm-thread.ts).
+        // 2026-09-23 reason for top-level DM replies) is the thread itself
+        // plus the reply's link to itself (dm-self-link.ts).
         thread_ts: inboundThreadTs(event, ts),
       },
     });
@@ -878,6 +901,7 @@ function main(): void {
     .test()
     .then((auth) => {
       botUserId = String(auth.user_id ?? '');
+      workspaceUrl = typeof auth.url === 'string' ? auth.url : '';
       if (!botUserId) throw new Error('auth.test returned no user_id — cannot arm the mention target gate');
       log('server', `bot user resolved — ${botUserId}`);
       // Interactivity is opt-in through a shared, non-secret bot table. Only

@@ -73,7 +73,7 @@ mcp.setRequestHandler(ListToolsRequestSchema, async () => ({
                     text: { type: 'string', description: 'The message text to send.' },
                     reply_broadcast: {
                         type: 'boolean',
-                        description: 'Only for a threaded reply in a DM: also show the reply in the DM itself (default true there, so the user is notified). Ignored in channels.',
+                        description: 'Only for a threaded reply in a DM, and only when the bridge .env sets SLACK_DM_REPLY_BROADCAST=1: also show the reply in the DM itself. Off by default (the reply stays in the thread and ends with a link to itself). Ignored in channels.',
                     },
                 },
                 required: ['text'],

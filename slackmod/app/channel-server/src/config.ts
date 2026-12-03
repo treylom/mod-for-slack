@@ -38,10 +38,12 @@ export interface ChannelEnv {
   // 64 MiB to one `.1`. Unset (or anything but exactly '1') = no file. This .env key is the only switch.
   // Turn it on only for a silence watcher that reads the file.
   SLACK_RAW_LOG?: string;
-  // OPTIONAL (2026-10-18): '0' stops broadcasting threaded DM replies into the DM
-  // (reply_broadcast). Unset = broadcast (the maintainer's default: DM replies go in the
-  // message's thread AND show in the DM so they notify).
+  // OPTIONAL: '1' also shows a threaded DM reply in the DM itself (reply_broadcast).
+  // Unset = thread only (dm-thread.ts).
   SLACK_DM_REPLY_BROADCAST?: string;
+  // OPTIONAL: '0' drops the «최근 댓글: <link>» last line of a threaded DM reply
+  // (dm-self-link.ts). Unset = on.
+  SLACK_DM_SELF_LINK?: string;
   // OPTIONAL (2026-10-19): owner-tag DM copy (owner-tag-copy.ts). When this bot's reply to a
   // non-DM conversation tags the owner (<@ALLOWED_SLACK_USER_ID>), one short copy (template line +
   // the first line of the post) also goes into this bot's DM with the owner. OFF unless

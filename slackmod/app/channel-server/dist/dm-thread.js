@@ -1,9 +1,9 @@
 /**
- * DM threading (maintainer 2026-10-18): a reply to a DM goes into that DM
- * message's thread, and is also shown in the DM itself (`reply_broadcast`),
- * so the reply still raises a notification. This replaces 2026-09-23 «DM
- * replies are top-level», which existed only because a threaded DM reply
- * raised no notification — broadcasting fixes that.
+ * DM threading: a reply to a DM goes into that DM message's thread. It is NOT
+ * copied into the DM body by default (`reply_broadcast` off): the reply ends
+ * with a link to itself instead (dm-self-link.ts), so the DM stays one line per
+ * request and the newest comment is still one click away. A bridge .env with
+ * SLACK_DM_REPLY_BROADCAST=1 brings the copy back.
  *
  * Pure helpers; server.ts wires them in.
  */
@@ -12,11 +12,11 @@
 export function inboundThreadTs(event, fallbackTs) {
     return event.thread_ts ?? event.ts ?? fallbackTs;
 }
-/** Default for broadcasting a threaded DM reply: on unless the bot's .env says
- * SLACK_DM_REPLY_BROADCAST=0 (or the process env CLAUDE_CHANNEL_DM_REPLY_BROADCAST=0). */
+/** Broadcasting a threaded DM reply: off unless the bot's .env says
+ * SLACK_DM_REPLY_BROADCAST=1 (or the process env CLAUDE_CHANNEL_DM_REPLY_BROADCAST=1). */
 export function dmBroadcastDefault(envValue, processValue) {
     const v = (envValue ?? processValue ?? '').trim();
-    return v !== '0';
+    return v === '1';
 }
 /**
  * Where a reply goes and whether it is broadcast.
@@ -24,14 +24,15 @@ export function dmBroadcastDefault(envValue, processValue) {
  *   channel must not fill up with bot answers).
  * - DM target: a thread_ts only counts if a real DM inbound carried it (the
  *   message's own ts or the thread it was written in) — a model-invented one
- *   is dropped and the reply goes top-level. A threaded DM reply is
- *   broadcast unless the session asked otherwise or the default is off.
+ *   is dropped and the reply goes top-level. A threaded DM reply is never
+ *   broadcast while the bridge setting is off (the default), whatever the
+ *   session asked; with the setting on, the session's choice wins (default on).
  */
 export function resolveReplyThreading(args) {
     const { isImTarget, requestedThreadTs, knownImThreads, requestedBroadcast } = args;
     if (!isImTarget)
         return { threadTs: requestedThreadTs, broadcast: false };
     const threadTs = requestedThreadTs && knownImThreads.has(requestedThreadTs) ? requestedThreadTs : undefined;
-    const broadcast = threadTs ? (requestedBroadcast ?? args.dmBroadcastDefault) : false;
+    const broadcast = threadTs && args.dmBroadcastDefault ? (requestedBroadcast ?? true) : false;
     return { threadTs, broadcast };
 }

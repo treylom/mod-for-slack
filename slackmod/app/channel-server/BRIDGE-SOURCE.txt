@@ -1,6 +1,6 @@
-bridge commit: e5d6bc94d8bdd573b940e412f4e12d85e578034e
-built dist/server.js sha256 (before scrub): 10ad2d7b9781eb53fc3e03cb82b370802dd02a2f3e9246d67cb5e55ada559702
-built dist/mcp.js sha256 (before scrub): ab65ed0989df4aba4955e11d0792ea4f898f738b8bae50c7e1caff4252792c84
-shipped dist/server.js sha256: b85a93359c4629fb9ac8e1cf6cb39433af5014b7420b3dc07aec0daaa85b863e
-shipped dist/mcp.js sha256: ab65ed0989df4aba4955e11d0792ea4f898f738b8bae50c7e1caff4252792c84
+bridge commit: 0167524dbdb94e7b9dab4be45a1780b8f8217d5f
+built dist/server.js sha256 (before scrub): 77745cabd3c19bc608776d450b2a347d9ec5a02222d518e95f5d96f1c96e25f4
+built dist/mcp.js sha256 (before scrub): fac388f6c5cb3fad1e97a671cb1132b35208419e4a428a0b4319b7bb72c5b40e
+shipped dist/server.js sha256: 6c557a43d1f7a15856ffe3d3d03b9b53de0c2073b7d5a4514d01842e2be32dd6
+shipped dist/mcp.js sha256: fac388f6c5cb3fad1e97a671cb1132b35208419e4a428a0b4319b7bb72c5b40e
 expected by the bridge owner: none given

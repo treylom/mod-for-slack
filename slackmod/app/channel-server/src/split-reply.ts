@@ -97,32 +97,52 @@ export interface ChatPoster {
 
 export async function postChunked(
   web: ChatPoster,
-  args: { channel: string; thread_ts?: string; text: string; reply_broadcast?: boolean },
-): Promise<{ ok: true; sent: number; firstTs?: string } | { ok: false; sent: number; total: number; error: string }> {
-  const chunks = splitForSlack(args.text);
+  args: {
+    channel: string;
+    thread_ts?: string;
+    text: string;
+    reply_broadcast?: boolean;
+    /** Chunk budget (default SLACK_CHUNK_LIMIT) — lowered by a caller that adds `lastSuffix`. */
+    limit?: number;
+    /** Appended to the last chunk on its own line (the DM thread link, dm-self-link.ts). */
+    lastSuffix?: string;
+  },
+): Promise<
+  | { ok: true; sent: number; firstTs?: string; lastTs?: string; lastBody?: string }
+  | { ok: false; sent: number; total: number; error: string }
+> {
+  const chunks = splitForSlack(args.text, args.limit ?? SLACK_CHUNK_LIMIT);
   let sent = 0;
   // ts of the FIRST chunk (the one that keeps the original first line) — the owner-tag DM copy
   // (owner-tag-copy.ts) links to it. Absent when Slack's response carried none; callers must cope.
   let firstTs: string | undefined;
+  // ts of the LAST chunk + that chunk without `lastSuffix` — the DM thread link rewrites it (dm-self-link.ts).
+  let lastTs: string | undefined;
   for (const chunk of chunks) {
     // Broadcast (shown in the conversation too) applies to the first chunk only:
     // one notification and one visible line, the rest stays in the thread.
     const threadTs = args.thread_ts;
+    const isLast = sent === chunks.length - 1;
+    const text = isLast && args.lastSuffix ? `${chunk}\n${args.lastSuffix}` : chunk;
     try {
       let res: unknown;
       if (args.reply_broadcast === true && threadTs !== undefined && sent === 0) {
-        res = await web.chat.postMessage({ channel: args.channel, thread_ts: threadTs, text: chunk, reply_broadcast: true });
+        res = await web.chat.postMessage({ channel: args.channel, thread_ts: threadTs, text, reply_broadcast: true });
       } else {
-        res = await web.chat.postMessage({ channel: args.channel, thread_ts: threadTs, text: chunk });
+        res = await web.chat.postMessage({ channel: args.channel, thread_ts: threadTs, text });
       }
-      if (sent === 0) {
-        const ts = (res as { ts?: unknown } | null | undefined)?.ts;
-        if (typeof ts === 'string' && ts) firstTs = ts;
+      const ts = (res as { ts?: unknown } | null | undefined)?.ts;
+      if (typeof ts === 'string' && ts) {
+        if (sent === 0) firstTs = ts;
+        if (isLast) lastTs = ts;
       }
     } catch (err) {
       return { ok: false, sent, total: chunks.length, error: err instanceof Error ? err.message : String(err) };
     }
     sent++;
   }
-  return firstTs === undefined ? { ok: true, sent } : { ok: true, sent, firstTs };
+  const out: { ok: true; sent: number; firstTs?: string; lastTs?: string; lastBody?: string } = { ok: true, sent };
+  if (firstTs !== undefined) out.firstTs = firstTs;
+  if (lastTs !== undefined) { out.lastTs = lastTs; out.lastBody = chunks[chunks.length - 1]; }
+  return out;
 }
