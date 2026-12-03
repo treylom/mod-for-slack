@@ -100,6 +100,20 @@ if [ $RC -eq 0 ] && [ "$(grep '^install' "$H/npm-calls.txt")" = 'install -g --al
   ok "② install: rc 0 · npm got exactly «install -g --allow-scripts=bun @bitkyc08/opencodex» · «설치함(<판>)» · start + remove lines"
 else no "② install rc=$RC"; printf '%s\n' "$OUT"; cat "$H/npm-calls.txt" 2>/dev/null; fi
 
+# 수강생 (걷기 표 4번): «install --student» = the same install, but «쓰는 법은 강의 1-9» instead of the «쓰기 시작» steps · a
+# stray argument is refused (rc 2 · npm never called)
+mkhome; stub_npm "$H/prefix" 0
+OUT="$(env -i HOME="$H" PATH="$H/stub:$H/prefix/bin:/usr/bin:/bin" python3 -I -B "$OC" install --student 2>&1)"; RC=$?
+if [ $RC -eq 0 ] && [ "$(grep '^install' "$H/npm-calls.txt")" = 'install -g --allow-scripts=bun @bitkyc08/opencodex' ] \
+   && printf '%s' "$OUT" | grep -qx 'OpenCodex: 설치함(opencodex 2.100.12-stub)' \
+   && printf '%s' "$OUT" | grep -qx 'OpenCodex 쓰는 법(ocx start · 브라우저 화면 · 로그인)은 강의 1-9 에서 합니다 — 지금은 깔아 두기만 했습니다.' \
+   && ! printf '%s' "$OUT" | grep -q -e '쓰기 시작' -e 'ocx start ②'; then
+  ok "② install --student: rc 0 · same npm call · «강의 1-9» line · no «쓰기 시작» steps"
+else no "② --student rc=$RC"; printf '%s\n' "$OUT"; fi
+mkhome; stub_npm "$H/prefix" 0
+OUT="$(env -i HOME="$H" PATH="$H/stub:$H/prefix/bin:/usr/bin:/bin" python3 -I -B "$OC" install --studnet 2>&1)"; RC=$?
+[ $RC -eq 2 ] && ! grep -q '^install' "$H/npm-calls.txt" 2>/dev/null && ok "② negative: «install --studnet» → rc 2 · npm not called" || no "② stray arg rc=$RC: $OUT"
+
 mkhome; stub_npm "$H/prefix" 7; run
 if [ $RC -eq 1 ] && printf '%s' "$OUT" | grep -qx 'OpenCodex: 설치 실패(끝 코드 7) — 마지막 줄:' && printf '%s' "$OUT" | grep -q 'npm error 404 stand-in failure' \
    && printf '%s' "$OUT" | grep -qF "$CMD" && ! printf '%s' "$OUT" | grep -q '쓰기 시작'; then

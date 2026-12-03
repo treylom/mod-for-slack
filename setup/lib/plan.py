@@ -129,6 +129,8 @@ START_MAC = '(맥은 Ubuntu 창 대신 새 터미널 창)'
 # cursor starts on «No, exit» (slackmod/bin/slackmod first_screens · measured 10-25): say it right after the start line.
 FIRST_SCREENS = ('처음 켤 때 봇 창에 영어 확인 창이 두 번 뜹니다(«Yes, I trust this folder» · «Yes, I accept») — 아래 화살표로 «Yes» 를'
                  ' 고른 뒤 Enter 를 누르세요. 그냥 Enter 는 «No, exit» 라서 봇이 꺼집니다(처음 한 번만 묻습니다).')
+# 수강생: the next lecture step (plugins) runs in this same window after the wizard's Claude Code is closed
+LECTURE_NEXT = '다음 강의(플러그인 설치)는 이 마법사 창에서 /exit 를 쳐서 닫은 뒤, 같은 창에서 claude 를 쳐서 엽니다.'
 LECTURE_LATER = (
     ('slack', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지는 ' + LEAD_START.format(bot='lead') + '(Slack 없이 켜짐)'),
     ('children', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 과 함께 정합니다'),
@@ -186,6 +188,8 @@ def start_lines(st):
         out.append(line)
     if out:
         out.append(FIRST_SCREENS)
+    if (st.get('lecture') or {}).get('student') is True:
+        out.append(LECTURE_NEXT)
     return out
 
 

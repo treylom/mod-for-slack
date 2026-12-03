@@ -70,7 +70,8 @@ TM has-session -t "=lead" && no "① stop: session still there" || { printf '%s'
 PL="$SETUP_DIR/lib/plan.py"; SK="$SETUP_DIR/skills/mods-setup/SKILL.md"; DR="$SETUP_DIR/lib/doctor.sh"
 sl="$(python3 -I -B "$PL" "$H/.slackmod/setup.json" --start-line --home "$H" 2>&1)"; slrc=$?
 FS="처음 켤 때 봇 창에 영어 확인 창이 두 번 뜹니다(«Yes, I trust this folder» · «Yes, I accept») — 아래 화살표로 «Yes» 를 고른 뒤 Enter 를 누르세요. 그냥 Enter 는 «No, exit» 라서 봇이 꺼집니다(처음 한 번만 묻습니다)."
-if [ $slrc -eq 0 ] && [ "$sl" = "$(printf '%s\n' "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 없이 켜집니다" "$FS")" ] \
+LN="다음 강의(플러그인 설치)는 이 마법사 창에서 /exit 를 쳐서 닫은 뒤, 같은 창에서 claude 를 쳐서 엽니다."   # 수강생만 (12-03 걷기 표 3번)
+if [ $slrc -eq 0 ] && [ "$sl" = "$(printf '%s\n' "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 없이 켜집니다" "$FS" "$LN")" ] \
    && python3 -I -B "$PL" --lecture-skips | grep -qF "봇은 lead 하나로 만듭니다(설치 뒤 ${S} — Slack 에 잇기 전에는 Slack 없이 켜짐)" \
    && python3 -I -B "$PL" "$H/.slackmod/setup.json" --pending --home "$H" | grep -qF "Slack 앱을 만들고 잇습니다 — 그때까지는 $S(Slack 없이 켜짐) · 다시 열기:" \
    && grep -qF "지금은 Slack 을 잇지 않음 — ${S} = Slack 없이 켜짐)" "$DR" \

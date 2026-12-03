@@ -4,7 +4,8 @@
   python3 -I opencodex.py about      the lines shown before «OpenCodex 도 설치할까요?» (general modes)          → rc 0
   python3 -I opencodex.py student    the one line a 인프런 수강생 sees (installed without asking)              → rc 0
   python3 -I opencodex.py later      the hand-install lines (shown for «나중에», answer-file mode, or a refusal) → rc 0
-  python3 -I opencodex.py install    install it once, then print what to do next                              →
+  python3 -I opencodex.py install [--student]   install it once, then print what to do next (--student: «쓰는 법은 강의 1-9»
+                                     instead of the «쓰기 시작» steps — the lecture shows them later) →
         rc 0 = installed now, or already there (ocx found)
         rc 3 = not installed on purpose (no npm · Windows npm seen from WSL · npm would write outside the home folder) — the later lines follow
         rc 1 = the npm install failed (its last lines + the later lines)
@@ -48,6 +49,7 @@ NEXT = (
     ' ③ 그 화면에서 쓸 AI 서비스를 더하고 로그인 — 로그인과 열쇠는 그 화면에서 직접 넣고 이 대화에는 쓰지 마세요.',
     'OpenCodex 를 지우려면 npm uninstall -g ' + PKG + ' (slackmod undo 로는 돌아가지 않습니다).',
 )
+NEXT_STUDENT = ('OpenCodex 쓰는 법(ocx start · 브라우저 화면 · 로그인)은 강의 1-9 에서 합니다 — 지금은 깔아 두기만 했습니다.',)
 
 
 def _run(argv, timeout=60):
@@ -80,12 +82,13 @@ def _refuse(why):
     return 3
 
 
-def install():
+def install(student=False):
+    nxt = NEXT_STUDENT if student else NEXT
     home = os.path.expanduser('~')
     ocx = shutil.which('ocx')
     if ocx:
         print('OpenCodex: 이미 있어 그대로 둠(%s)' % _version(ocx))
-        print('\n'.join(NEXT))
+        print('\n'.join(nxt))
         return 0
     npm = shutil.which('npm')
     if not npm:
@@ -110,7 +113,7 @@ def install():
         return 1
     ocx = shutil.which('ocx') or os.path.join(prefix, 'bin', 'ocx')
     print('OpenCodex: 설치함(%s)' % _version(ocx))
-    print('\n'.join(NEXT))
+    print('\n'.join(nxt))
     return 0
 
 
@@ -122,8 +125,8 @@ def main(argv):
         print(STUDENT)
     elif cmd == 'later':
         print('\n'.join(LATER))
-    elif cmd == 'install':
-        return install()
+    elif cmd == 'install' and argv[1:] in ([], ['--student']):
+        return install(student=argv[1:] == ['--student'])
     elif cmd in ('-h', '--help'):
         print(__doc__.strip())
     else:

@@ -7,7 +7,8 @@
 #   ③ SKILL.md: arrow keys · «Type something.» · Esc said before the first choice · the two typed answers say where to type
 #      («대화 입력창에 … 적고 Enter») · 수강생 get the 강의 4부 line instead of «--section slack»
 #   ④ the history notice uses the choice's own name «읽지 않기» (the same word as the 0-1 choice)
-#   negative pair: the old wordings are gone (placeholder · «중 하나를 적어 주세요» · «기록 읽지 않기»)
+#   ⑤ 녹화 걷기 표(12-03) 2·3·4·6·7 lines
+#   negative pair: the old wordings are gone (placeholder · «중 하나를 적어 주세요» · «기록 읽지 않기» · the old 8-1 login order)
 #   bash setup/tests/m6-screen-words.sh        rc 0 = all PASS
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
@@ -34,8 +35,8 @@ la="$(grep -n '고르는 질문은 위아래 화살표로 고르고 Enter 로 �
 if [ -n "$la" ] && [ -n "$l00" ] && [ -n "$lq" ] && [ "$l00" -lt "$la" ] && [ "$la" -le "$lq" ] \
    && grep -qF '«사본으로 가져올까요? 대화 입력창에 전부 / 고르기 / 안 가져오기 가운데 하나를 적고 Enter 를 눌러 주세요(예: 전부)»' "$SK" \
    && grep -qF '«설치할까요? 대화 입력창에 설치 / 고치기 / 그만 가운데 하나를 적고 Enter 를 눌러 주세요(예: 설치)»' "$SK" \
-   && grep -qF '**수강생(0-0 «예»)이면 이 줄 대신** «Slack 은 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 잇습니다» 한 줄만 말합니다' "$SK"; then
-  ok "③ SKILL.md: keys said before the first choice (0-0) · both typed answers say «대화 입력창에 … 적고 Enter» · 수강생 Slack line = 강의 4부"
+   && grep -qF '**수강생(0-0 «예»)이면 이 줄 대신** «Slack 은 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 잇습니다 — 그때 토큰을 넣고 켤 때 «lead: 이미 켜져 있습니다» 가 나오면 새 우분투 창(맥은 새 터미널 창)에서 lead 를 쳐서 다시 켜세요» 한 줄만 말합니다' "$SK"; then
+  ok "③ SKILL.md: keys said before the first choice (0-0) · both typed answers say «대화 입력창에 … 적고 Enter» · 수강생 Slack line = 강의 4부 + «이미 켜져 있습니다 → 새 창에서 lead»"
 else no "③ SKILL.md wording (0-0 line $l00 · keys line ${la:-none} · question line $lq)"; fi
 
 # ④ history notice word = the choice
@@ -43,9 +44,21 @@ n="$(python3 -I -B "$SETUP_DIR/lib/history.py" --notice)"
 printf '%s' "$n" | grep -qF '원하지 않으시면 «읽지 않기»를 고르세요.' && grep -qF '/ **읽지 않기**' "$SK" \
   && ok "④ history notice names the choice «읽지 않기» exactly as 0-1 shows it" || no "④ notice: [$n]"
 
+# ⑤ 녹화 걷기 표(12-03) 2·3·4·6·7: permission screen · 수강생 end line (/exit → claude) · OpenCodex 수강생 = 강의 1-9 ·
+#    the guide's address when Aside is not used · 8-1 = log in to Slack first, then «시작»
+OCP="$SETUP_DIR/lib/opencodex.py"
+if grep -qF '도중에 영어 «Do you want to proceed?» 창이 뜨면 «Yes» 를 고른 뒤 Enter 를 누르세요.' "$SK" \
+   && grep -qF "LECTURE_NEXT = '다음 강의(플러그인 설치)는 이 마법사 창에서 /exit 를 쳐서 닫은 뒤, 같은 창에서 claude 를 쳐서 엽니다.'" "$SETUP_DIR/lib/plan.py" \
+   && grep -qF '(수강생은 `install --student`' "$SK" && grep -qF '강의 1-9 에서 합니다' "$OCP" \
+   && grep -qF '설치할 때 받은 GitHub 주소 뒤에 /blob/main/docs/slack-app.md 를 붙여 엽니다' "$SK" \
+   && grep -qF '그 브라우저에서 Slack 에 아직 로그인하지 않았으면 지금 https://slack.com 에 먼저 로그인해 두세요(비밀번호는 여기 쓰지 마세요). 로그인돼 있으면 대화 입력창에 «시작»이라고 적고 Enter 를 눌러 주세요.' "$SK"; then
+  ok "⑤ walk-through fixes: permission screen line · 수강생 /exit → claude line · OpenCodex --student · guide address · Slack login before «시작»"
+else no "⑤ walk-through wording"; fi
+
 # negative pair
 old=""; for f in README.md README.en.md docs/install.md docs/install.en.md; do grep -qE '<이 저장소 주소>|<this repository' "$DOCROOT/$f" 2>/dev/null && old="$old $f"; done
 grep -qF '중 하나를 적어 주세요' "$SK" && old="$old SKILL(적어 주세요)"
+grep -qF 'Slack 로그인 화면이 나오면 그 브라우저에서 직접 로그인하세요' "$SK" && old="$old SKILL(8-1 로그인 뒤 순서)"
 printf '%s' "$n" | grep -qF '기록 읽지 않기' && old="$old notice"
 [ -z "$old" ] && ok "negative pair: no placeholder clone line · no «중 하나를 적어 주세요» · no «기록 읽지 않기» left" || no "old wording left:$old"
 finish
