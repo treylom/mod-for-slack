@@ -33,6 +33,8 @@ test('isRealDmMessage: real ts true, unknown/invented false, bad shape/error/slo
   assert.deepEqual(calls[0], { channel: 'dm-test', ts: real, limit: 1 });
   assert.equal(await isRealDmMessage(replies, 'dm-test', '1111111111.000001'), false);
   assert.equal(await isRealDmMessage(async () => ({ ok: true, messages: [{ ts: '1700000201.000001' }] }), 'dm-test', real), false, 'a different message back is not a match');
+  assert.equal(await isRealDmMessage(async () => ({ ok: true, messages: [{ ts: real, thread_ts: real }] }), 'dm-test', real), true, 'a thread root');
+  assert.equal(await isRealDmMessage(async () => ({ ok: true, messages: [{ ts: '1700000299.000100', thread_ts: real }] }), 'dm-test', '1700000299.000100'), false, 'a reply inside a thread is not a root');
   const n = calls.length;
   assert.equal(await isRealDmMessage(replies, 'dm-test', 'not-a-ts'), false);
   assert.equal(calls.length, n, 'a bad shape never reaches Slack');

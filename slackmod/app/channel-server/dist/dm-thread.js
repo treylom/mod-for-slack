@@ -46,7 +46,8 @@ const TS_RE = /^\d{9,11}\.\d{6}$/;
  * bridge does not know: the in-memory set of DM threads is empty after a bridge
  * restart, so without this a reply into a DM thread opened before the restart
  * would be pushed to the top of the DM. A model-invented ts is not a message
- * there, so it is still dropped. Any error or a slow answer (over `timeoutMs`)
+ * there, so it is still dropped, and so is a reply's ts (only a thread root or
+ * a plain DM message counts). Any error or a slow answer (over `timeoutMs`)
  * is false, which keeps the old behaviour.
  */
 export async function isRealDmMessage(replies, channel, ts, timeoutMs = 3000) {
@@ -58,7 +59,8 @@ export async function isRealDmMessage(replies, channel, ts, timeoutMs = 3000) {
             replies({ channel, ts, limit: 1 }),
             new Promise((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); }),
         ]);
-        return Boolean(r && r.ok && (r.messages ?? []).some((m) => m && m.ts === ts));
+        // a thread root or a plain DM message only (the bridge's own set never holds a reply's ts)
+        return Boolean(r && r.ok && (r.messages ?? []).some((m) => m && m.ts === ts && (!m.thread_ts || m.thread_ts === ts)));
     }
     catch {
         return false;

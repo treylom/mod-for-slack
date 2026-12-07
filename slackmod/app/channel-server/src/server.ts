@@ -375,7 +375,7 @@ function main(): void {
     // A DM thread_ts this bridge has not seen (its memory is empty after a restart)
     // is accepted when Slack says it is a real message there.
     if (isImTarget && msg.thread_ts && !imInboundThreadTsSet.has(msg.thread_ts)
-        && await isRealDmMessage((a) => web.conversations.replies(a) as Promise<{ ok?: boolean; messages?: Array<{ ts?: string }> }>, target, msg.thread_ts)) {
+        && await isRealDmMessage((a) => web.conversations.replies(a) as Promise<{ ok?: boolean; messages?: Array<{ ts?: string; thread_ts?: string }> }>, target, msg.thread_ts)) {
       rememberImInboundThreadTs(msg.thread_ts);
     }
     const { threadTs, broadcast } = resolveReplyThreading({
