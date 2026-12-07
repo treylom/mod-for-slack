@@ -4,8 +4,9 @@
 #   ① the clone line (README · install guide, Korean and English) carries a real GitHub address — no «<이 저장소 주소>» placeholder
 #   ② install.sh: the English folder-trust screen is named and «그냥 Enter = 마법사가 열리지 않음» · the sudo / admin lines say the
 #      password stays invisible while typed
-#   ③ SKILL.md: arrow keys · «Type something.» · Esc said before the first choice · the two typed answers say where to type
-#      («대화 입력창에 … 적고 Enter») · 수강생 get the 강의 4부 line instead of «--section slack»
+#   ③ SKILL.md: arrow keys · «Type something.» · Esc said before the first choice · import and «설치할까요?» are picked in the
+#      choice window (AskUserQuestion · 주인 12-07 «다 채팅으로 치는 거 너무 번거로운데») — no «대화 입력창에 … 적고 Enter» left ·
+#      수강생 get the 강의 4부 line instead of «--section slack»
 #   ④ the history notice uses the choice's own name «읽지 않기» (the same word as the 0-1 choice)
 #   ⑤ 녹화 걷기 표(12-03) 2·3·4·6·7 lines
 #   negative pair: the old wordings are gone (placeholder · «중 하나를 적어 주세요» · «기록 읽지 않기» · the old 8-1 login order)
@@ -33,10 +34,11 @@ else no "② install.sh wording"; fi
 l00="$(grep -n '^## 0-0\. 수강생 여부' "$SK" | cut -d: -f1)"; lq="$(grep -n '«인프런 강의 수강생이신가요?»' "$SK" | head -1 | cut -d: -f1)"
 la="$(grep -n '고르는 질문은 위아래 화살표로 고르고 Enter 로 정합니다. 맨 아래 «Type something.» 은 직접 적고 싶을 때만 쓰고, Esc 는 질문을 닫아 버리니 누르지 마세요.' "$SK" | head -1 | cut -d: -f1)"
 if [ -n "$la" ] && [ -n "$l00" ] && [ -n "$lq" ] && [ "$l00" -lt "$la" ] && [ "$la" -le "$lq" ] \
-   && grep -qF '«사본으로 가져올까요? 대화 입력창에 전부 / 고르기 / 안 가져오기 가운데 하나를 적고 Enter 를 눌러 주세요(예: 전부)»' "$SK" \
-   && grep -qF '«설치할까요? 대화 입력창에 설치 / 고치기 / 그만 가운데 하나를 적고 Enter 를 눌러 주세요(예: 설치)»' "$SK" \
+   && grep -qF '`AskUserQuestion`(머리 «가져오기») «사본으로 가져올까요?» — **전부 가져오기** / **고르기** / **안 가져오기**' "$SK" \
+   && grep -qF '`AskUserQuestion`(머리 «요약 확인») «설치할까요?» — **설치** / **칸 고치기** / **그만두기**' "$SK" \
+   && [ "$(grep -c '대화 입력창' "$SK")" = 1 ] && grep -qF '«대화 입력창에 … 적고 Enter» 처럼 글로 쳐서 답하게 하지 않습니다' "$SK" \
    && grep -qF '**수강생(0-0 «예»)이면 이 줄 대신** «Slack 은 강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 잇습니다 — 그때 토큰을 넣고 켤 때 «lead: 이미 켜져 있습니다» 가 나오면 새 우분투 창(맥은 새 터미널 창)에서 lead 를 쳐서 다시 켜세요» 한 줄만 말합니다' "$SK"; then
-  ok "③ SKILL.md: keys said before the first choice (0-0) · both typed answers say «대화 입력창에 … 적고 Enter» · 수강생 Slack line = 강의 4부 + «이미 켜져 있습니다 → 새 창에서 lead»"
+  ok "③ SKILL.md: keys said before the first choice (0-0) · import and «설치할까요?» are choice windows · «대화 입력창» only in the rule that bans it · 수강생 Slack line = 강의 4부 + «이미 켜져 있습니다 → 새 창에서 lead»"
 else no "③ SKILL.md wording (0-0 line $l00 · keys line ${la:-none} · question line $lq)"; fi
 
 # ④ history notice word = the choice
@@ -51,7 +53,7 @@ if grep -qF '도중에 영어 «Do you want to proceed?» 창이 뜨면 «Yes» 
    && grep -qF "LECTURE_NEXT = '다음 강의(플러그인 설치)는 이 마법사 창에서 /exit 를 쳐서 닫은 뒤, 같은 창에서 claude 를 쳐서 엽니다.'" "$SETUP_DIR/lib/plan.py" \
    && grep -qF '(수강생은 `install --student`' "$SK" && grep -qF '강의 1-9 에서 합니다' "$OCP" \
    && grep -qF '설치할 때 받은 GitHub 주소 뒤에 /blob/main/docs/slack-app.md 를 붙여 엽니다' "$SK" \
-   && grep -qF '그 브라우저에서 Slack 에 아직 로그인하지 않았으면 지금 https://slack.com 에 먼저 로그인해 두세요(비밀번호는 여기 쓰지 마세요). 로그인돼 있으면 대화 입력창에 «시작»이라고 적고 Enter 를 눌러 주세요.' "$SK"; then
+   && grep -qF '그 브라우저에서 Slack 에 아직 로그인하지 않았으면 지금 https://slack.com 에 먼저 로그인해 두세요(비밀번호는 여기 쓰지 마세요). 로그인돼 있으면 아래 고르는 창에서 «시작»을 고른 뒤 Enter 를 누르세요.' "$SK"; then
   ok "⑤ walk-through fixes: permission screen line · 수강생 /exit → claude line · OpenCodex --student · guide address · Slack login before «시작»"
 else no "⑤ walk-through wording"; fi
 
