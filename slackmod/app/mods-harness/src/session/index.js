@@ -971,7 +971,7 @@ async function jevRouteStep($, e, d) {
         const project = projectLabel(cfg.projects, child.project) || child.id
         const lang = pickLang(h, msg.body)
         const line = threadLineText(lang, project)
-        const posted = await postLine($, h, head.chatId, head.threadTs, line)            // Q3: «→ ‘<project>’ 하위가 받음»
+        const posted = await postLine($, h, head.chatId, head.threadTs, line, cfg)            // Q3: «→ ‘<project>’ 하위가 받음»
         lines.push(routedParentLine({ id: child.id, name: names[child.id] }, projectLabel(cfg.projects, child.project), dec.p, routeId, posted.ok ? posted : { ...posted, line }))
       } else {
         acted = 'send-failed'
@@ -1696,10 +1696,14 @@ async function patchThread($, cfg, me, key, patch) {
 }
 
 // one line in a Slack thread through the bot's own connection ($.mcp.call · d.ts 2.1.277 :2319-2340). → { ok, why }
-async function postLine($, h, channel, ts, text) {
+// A thread bound to a project (binding log, last line per thread) gets reply_broadcast: true, so the line also shows in the
+// conversation itself. Unbound, no cfg, or an unreadable log = as before. Exported for tests.
+export async function postLine($, h, channel, ts, text, cfg) {
   if (!h.post) return { ok: false, why: 'direct posting is off (session.handoff.post = null)' }
   try {
-    const r = await $.mcp.call(h.post.server, h.post.tool, { chat_id: channel, thread_ts: ts, text })
+    let bound = false
+    if (cfg && cfg.binding_file) { try { const b = (await readBindings($, cfg)).threads[threadKeyOf(channel, ts)]; bound = Boolean(b && b.project) } catch (err) { bound = false } }
+    const r = await $.mcp.call(h.post.server, h.post.tool, { chat_id: channel, thread_ts: ts, text, ...(bound ? { reply_broadcast: true } : {}) })
     if (!r || r.isError) {
       const first = r && Array.isArray(r.content) ? r.content.map((c) => (c && c.text) || '').join(' ').trim() : ''
       return { ok: false, why: (first || 'the tool answered with an error').slice(0, 160) }
@@ -1846,7 +1850,7 @@ async function handoffTrigger($, cfg, h, me, head, key, trig, lang, words) {
   const now = Date.now()
   if (!(await childrenCanPost($, cfg, h))) {
     const line = lineFor(h, 'unavailable', lang)
-    const told = await postLine($, h, head.chatId, head.threadTs, line)
+    const told = await postLine($, h, head.chatId, head.threadTs, line, cfg)
     return {
       context: [`[mods hand-off] The owner wrote «${words}», but children here cannot post in a thread (no "${h.post ? h.post.server : '?'}" server in session.child_mcp_config), so nothing was handed off. ` +
         (told.ok ? 'The owner was told in the thread. Carry on here.' : `Reply to the owner with this one line, as is: «${line}» — then carry on here.`)],
@@ -1948,7 +1952,7 @@ async function handBack($, cfg, me, row, reason) {
   await patchThread($, cfg, me, key, { handed: undefined, pending: undefined,
     ended: { id: row.id, reason, report: String(fresh.last_report || '').slice(0, 300) || null, result: fresh.result_path || null, at: Date.now() } })
   const line = lineFor(h, 'closed', pickLang(h, '', row.handoff.lang))
-  const r = await postLine($, h, row.thread.channel, row.thread.ts, line)
+  const r = await postLine($, h, row.thread.channel, row.thread.ts, line, cfg)
   return { ...r, line }
 }
 
@@ -2015,13 +2019,13 @@ async function spawnAfter($, cfg, me, input, plan, id) {
   if (plan.handoff) {
     await patchThread($, cfg, me, plan.key, { handed: id, pending: undefined })
     const line = lineFor(h, 'handed', pickLang(h, '', plan.handoff.lang), { project: label })
-    const r = await postLine($, h, input.channel, input.thread_ts, line)
+    const r = await postLine($, h, input.channel, input.thread_ts, line, cfg)
     lines.push(r.ok ? `hand-off: the owner's thread is the child's now — posted there: «${line}»` : `hand-off: the owner's thread is the child's now — direct post failed (${r.why}); post this one line in that thread yourself: «${line}»`)
   }
   const o = turnOrigin
   if (h.on && me.depth === 0 && o && o.key !== plan.key) {
     const line = lineFor(h, 'link', o.lang, { link: threadLink({ channel: input.channel, ts: input.thread_ts, permalink: input.permalink }, h), project: label })
-    const r = await postLine($, h, o.channel, o.ts, line)
+    const r = await postLine($, h, o.channel, o.ts, line, cfg)
     lines.push(r.ok ? `link line posted in the owner's thread: «${line}»` : `link line NOT posted (${r.why}) — post this one line in the owner's thread ${o.channel}/${o.ts} yourself: «${line}»`)
   }
   return lines

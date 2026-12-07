@@ -37,7 +37,7 @@ import { ClientToServer, encodeLine } from './ipc-protocol.js';
 import { LineReader } from './line-reader.js';
 import { postChunked } from './split-reply.js';
 import { pickInboundDoneKey } from './pending-key.js';
-import { dmBroadcastDefault, inboundThreadTs, resolveReplyThreading } from './dm-thread.js';
+import { dmBroadcastDefault, inboundThreadTs, isRealDmMessage, resolveReplyThreading } from './dm-thread.js';
 import { DM_SELF_LINK_RESERVE, dmSelfLinkEnabled, pointAtSelf, standInLine } from './dm-self-link.js';
 import { SLACK_CHUNK_LIMIT } from './split-reply.js';
 import { createOwnerTagCopier, parseOwnerTagCopyConfig } from './owner-tag-copy.js';
@@ -356,8 +356,14 @@ function main() {
         // DM message's own ts, so a DM reply goes into that message's thread
         // (not copied into the DM body unless the bridge .env turns that on —
         // dm-thread.ts). Never touches non-DM targets — msg.thread_ts passes
-        // through unchanged there and is never broadcast.
+        // through unchanged there; it is broadcast only on an explicit reply_broadcast: true.
         const isImTarget = channelKindByChannel.get(target) === 'im';
+        // A DM thread_ts this bridge has not seen (its memory is empty after a restart)
+        // is accepted when Slack says it is a real message there.
+        if (isImTarget && msg.thread_ts && !imInboundThreadTsSet.has(msg.thread_ts)
+            && await isRealDmMessage((a) => web.conversations.replies(a), target, msg.thread_ts)) {
+            rememberImInboundThreadTs(msg.thread_ts);
+        }
         const { threadTs, broadcast } = resolveReplyThreading({
             isImTarget,
             requestedThreadTs: msg.thread_ts,

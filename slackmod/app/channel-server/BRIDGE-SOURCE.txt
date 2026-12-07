@@ -4,3 +4,4 @@ built dist/mcp.js sha256 (before scrub): fac388f6c5cb3fad1e97a671cb1132b35208419
 shipped dist/server.js sha256: 93112d632b779294abea544b54c6c3ca50756e8fdd21ab7588a2c7b27526afd7
 shipped dist/mcp.js sha256: fac388f6c5cb3fad1e97a671cb1132b35208419e4a428a0b4319b7bb72c5b40e
 expected by the bridge owner: none given
+local change after the build above: reply_broadcast for project threads + unseen DM thread check (src and dist of dm-thread, mcp, server changed; the sha256 lines above describe the earlier build)

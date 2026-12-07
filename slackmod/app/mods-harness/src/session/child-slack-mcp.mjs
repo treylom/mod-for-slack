@@ -31,7 +31,7 @@ import net from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { realpathSync } from 'node:fs'
+import { realpathSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 export const SERVER_NAME = 'slack-channel'
@@ -101,6 +101,24 @@ export function secretShape(text) {
   return null
 }
 
+// Is this session's thread bound to a project? Same rule as core.js foldBindings (last line per thread, project not null).
+// File = MH_BINDING_FILE, else the default binding log. Unreadable = not bound (= as before). The parent writes the line at spawn.
+export function threadBound(env, ch, ts, read = (f) => readFileSync(f, 'utf8')) {
+  const file = (env && env.MH_BINDING_FILE) || join(homedir(), '.mods-harness', 'project-bindings.jsonl')
+  let text = ''
+  try { text = String(read(file) || '') } catch (err) { return false }
+  let last = null
+  for (const l of text.split('\n')) {
+    if (!l.trim() || l.indexOf(ts) < 0) continue
+    let r = null
+    try { r = JSON.parse(l) } catch (err) { const at = l.lastIndexOf('{"v":1,'); try { r = at > 0 ? JSON.parse(l.slice(at)) : null } catch (err2) { r = null } }
+    if (!r || r.v !== 1 || r.kind !== 'thread' || r.channel !== ch || r.ts !== ts) continue
+    if (!(r.project === null || (typeof r.project === 'string' && r.project.trim().length > 0 && r.project.length <= 64 && !/[\u0000-\u001f\u007f]/.test(r.project)))) continue
+    last = r
+  }
+  return Boolean(last && last.project)
+}
+
 // tool call → { line } (what goes to the bridge) | { refuse } — pure, tested on its own
 export function bridgeLine(name, args, env) {
   const a = args && typeof args === 'object' ? args : {}
@@ -117,7 +135,9 @@ export function bridgeLine(name, args, env) {
     const max = maxChars(env)
     if (n > max) return { refuse: `refused: the text is ${n} characters, over the limit of ${max} (MH_CHILD_SLACK_MAX_CHARS) — shorten it and point to your result file for the rest (nothing was sent)` }
     if (a.kind != null && !KINDS.includes(a.kind)) return { refuse: `refused: kind must be one of ${KINDS.join(' · ')}` }
-    return { line: { type: 'reply', req_id: randomUUID(), channel: t.ch, thread_ts: t.ts, text: outgoingText(a.text, a.kind, t.ch, env) } }
+    const line = { type: 'reply', req_id: randomUUID(), channel: t.ch, thread_ts: t.ts, text: outgoingText(a.text, a.kind, t.ch, env) }
+    if (threadBound(env, t.ch, t.ts)) line.reply_broadcast = true   // project thread: also shown in the conversation
+    return { line }
   }
   return { refuse: `refused: unknown tool ${String(name).slice(0, 60)}` }
 }

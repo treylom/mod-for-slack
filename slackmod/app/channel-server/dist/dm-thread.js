@@ -20,8 +20,11 @@ export function dmBroadcastDefault(envValue, processValue) {
 }
 /**
  * Where a reply goes and whether it is broadcast.
- * - Channel target: thread_ts passes through unchanged; never broadcast (a
- *   channel must not fill up with bot answers).
+ * - Channel target: thread_ts passes through unchanged; broadcast only when
+ *   the session asked for it explicitly (reply_broadcast: true) on a threaded
+ *   reply — used for threads bound to a project, so the reply also shows in
+ *   the channel. Default stays off (a channel must not fill up with bot
+ *   answers), and the DM default never reaches a channel.
  * - DM target: a thread_ts only counts if a real DM inbound carried it (the
  *   message's own ts or the thread it was written in) — a model-invented one
  *   is dropped and the reply goes top-level. A threaded DM reply is never
@@ -31,8 +34,37 @@ export function dmBroadcastDefault(envValue, processValue) {
 export function resolveReplyThreading(args) {
     const { isImTarget, requestedThreadTs, knownImThreads, requestedBroadcast } = args;
     if (!isImTarget)
-        return { threadTs: requestedThreadTs, broadcast: false };
+        return { threadTs: requestedThreadTs, broadcast: Boolean(requestedThreadTs) && requestedBroadcast === true };
     const threadTs = requestedThreadTs && knownImThreads.has(requestedThreadTs) ? requestedThreadTs : undefined;
     const broadcast = threadTs && args.dmBroadcastDefault ? (requestedBroadcast ?? true) : false;
     return { threadTs, broadcast };
+}
+/** Shape of a Slack message ts (seconds.micro). */
+const TS_RE = /^\d{9,11}\.\d{6}$/;
+/**
+ * Is `ts` a real message in DM `channel`? Asked only for a DM thread_ts the
+ * bridge does not know: the in-memory set of DM threads is empty after a bridge
+ * restart, so without this a reply into a DM thread opened before the restart
+ * would be pushed to the top of the DM. A model-invented ts is not a message
+ * there, so it is still dropped. Any error or a slow answer (over `timeoutMs`)
+ * is false, which keeps the old behaviour.
+ */
+export async function isRealDmMessage(replies, channel, ts, timeoutMs = 3000) {
+    if (!TS_RE.test(ts))
+        return false;
+    let timer;
+    try {
+        const r = await Promise.race([
+            replies({ channel, ts, limit: 1 }),
+            new Promise((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); }),
+        ]);
+        return Boolean(r && r.ok && (r.messages ?? []).some((m) => m && m.ts === ts));
+    }
+    catch {
+        return false;
+    }
+    finally {
+        if (timer)
+            clearTimeout(timer);
+    }
 }
