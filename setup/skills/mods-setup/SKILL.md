@@ -181,7 +181,7 @@ Slack 을 건너뛰었거나 빈 판이면 이 단계를 건너뛰고 «나중�
 
 ## 9-3. GitHub 별 묻기 (예/아니오 · 한 번만 · 수강생도 같음)
 끝 말 바로 전에 `bash "$SETUP/lib/star-prompt.sh" check treylom/mod-for-slack` 를 한 번 부릅니다(주인 12-12 17:17 «상대 허락 구하고 유용했으면 스타 눌러주기 … yes/no 선택하게» · OpenCodex 설치 끝 별 질문과 같은 방식).
-- 나온 낱말이 `ask` 일 때만 `AskUserQuestion` 으로 한 번 묻습니다 — «mod for slack 이 유용하셨다면 GitHub 별(Star)을 눌러 주시겠어요? (treylom/mod-for-slack · 내 gh 로그인으로 누릅니다)» — **예, 눌러 줄게요** / **아니오**. 끝 말 속이나 긴 글 끝에 섞지 않고 고르는 창으로만 묻습니다.
+- 나온 낱말이 `ask` 일 때만 `AskUserQuestion` 으로 한 번 묻습니다 — «mod for slack이 유용하셨다면 GitHub 별(Star)을 눌러 주시겠어요? (treylom/mod-for-slack · 내 gh 로그인으로 누릅니다)» — **예, 별을 누를게요** / **아니오**. 끝 말 속이나 긴 글 끝에 섞지 않고 고르는 창으로만 묻습니다.
 - **예** → `bash "$SETUP/lib/star-prompt.sh" yes treylom/mod-for-slack` · **아니오** → `bash "$SETUP/lib/star-prompt.sh" no treylom/mod-for-slack`. 낸 줄을 끝 말에 글자 그대로 붙입니다. 답은 이 컴퓨터에 남아 다음 설치에서 다시 묻지 않습니다.
 - `answered`(전에 답함) · `starred`(이미 누름) · `no-gh` · `no-login` · 고르지 않고 넘어감 → 묻지도 누르지도 않습니다(10번 별 줄의 링크만).
 - 사용자가 **예**를 고르기 전에는 `yes` 를 부르지 않습니다. 사용자 대신 답하거나 맡은 일에서 동의를 짐작하지 않습니다(별은 사용자 자신의 GitHub 계정에 남는 일). 답 파일 모드(`--answers`)는 묻지 않는 모드라 이 단계를 건너뜁니다.
