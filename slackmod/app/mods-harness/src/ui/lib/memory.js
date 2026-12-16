@@ -1,8 +1,8 @@
 // lane: ui · owner: 봇 — pure 기억 칸 model (no `$`, no imports but time format).
 // The ui lane watches `tool.call` (passing every call straight on) and keeps, per memory system, how many calls it
 // made since the session started, the last call time and whether it answered without error. 41번 P4 · 봇 v1 ③
-// (봇 건의 2): the line groups them by tier — 공유 (shared by every bot: Hindsight · Kumiho) and 개별 (this
-// bot's own: KM search, vault-search, memory-bank …) — with each one's count, the known ones at 0 before any call
+// (봇 건의 2): the line groups them by tier — 공유 (shared by every bot: Hindsight · Kumiho · memory-bank) and 개별
+// (this bot's own: KM search, vault-search …) — with each one's count and ✓ / ✕ (/ ⊘) split, the known ones at 0 before any call
 // (v1.1 1번, knownMemory). Which calls count = config `ui.memory_tools`:
 //   [{ "label": "km:search", "match": "Skill:km:search", "tier": "개별" }, { "label": "hindsight", "match": "mcp__hindsight", "tier": "공유" }]
 // `match` is a plain substring of the call signature (below); `tier` is 공유 or 개별 (left out = by name, below).
@@ -12,10 +12,13 @@ import { hhmm } from './schedule.js'
 import { RESULT_LOOK } from './text.js'
 
 const DEFAULT_NAMES = /memory|recall|hindsight|kumiho|km:search|vault-search/i
-const SHARED_NAMES = /hindsight|kumiho/i
+// 10-24 (주인 23:32 «공유 메모리에 memory-bank도»): memory-bank is a shared system too — the built-in rule counts its MCP
+// tools (mcp__memory-bank__search · read · search_facts …) under «memory-bank» in 공유. A config rule without a tier whose
+// label or match names memory-bank is 공유 by this name as well; a rule's own tier still wins.
+const SHARED_NAMES = /hindsight|kumiho|memory-bank/i
 export const TIERS = ['공유', '개별']
 // Listed at 0 before any call when there is no config — the labels the built-in rule counts these systems under.
-const DEFAULT_KNOWN = [{ label: 'hindsight', tier: '공유' }, { label: 'kumiho', tier: '공유' }, { label: 'km:search', tier: '개별' }]
+const DEFAULT_KNOWN = [{ label: 'hindsight', tier: '공유' }, { label: 'kumiho', tier: '공유' }, { label: 'memory-bank', tier: '공유' }, { label: 'km:search', tier: '개별' }]
 
 // Signature of one tool call: `Skill:<skill>` · `Bash:<command head>` · otherwise the tool name.
 export function sigOf(tool, input) {
@@ -72,12 +75,28 @@ export function callOk(result) {
   return result.isError !== true
 }
 
-// One more call of `label`: recent = { [label]: { at, ok, n, tier, sub? } } (n = calls since the session started; sub = how
-// many of them a subagent's loop made — R7a, kept only once there is one, so a session without any reads as before).
-export function countMemory(recent, label, tier, at, ok, sub) {
-  const before = recent[label]
-  const subs = (before && Number.isFinite(before.sub) ? before.sub : 0) + (sub === true ? 1 : 0)
-  recent[label] = { at, ok, n: (before && Number.isFinite(before.n) ? before.n : 0) + 1, tier, ...(subs ? { sub: subs } : {}) }
+// 10-24 (주인 23:32 «모든 메모리는 성공적 호출 여부까지»): one memory call's outcome — 'deny' when a hook refused it
+// ({ deny }: it never ran, so it is neither a success nor a failure — 봇's memory-readonly config denies Hindsight's
+// write tools, and counting those as failures would swell ✕); 'fail' when it threw, answered isError or answered
+// nothing usable (as callOk); else 'ok'.
+export function memoryOutcome(result, threw) {
+  if (threw) return 'fail'
+  if (result && typeof result === 'object' && typeof result.deny === 'string') return 'deny'
+  return callOk(result) ? 'ok' : 'fail'
+}
+
+const n0 = (x) => (Number.isFinite(x) ? x : 0)
+
+// One more call of `label`: recent = { [label]: { at, ok, n, oks, fails, deny?, tier, sub? } } — n = calls since the session
+// started (= oks + fails + deny) · ok = the last call's · deny = refused calls and sub = how many a subagent's loop made
+// (R7a), each kept only once there is one. `outcome` = memoryOutcome's word, or a boolean (true 'ok' · false 'fail').
+export function countMemory(recent, label, tier, at, outcome, sub) {
+  const before = recent[label] || {}
+  const o = outcome === true ? 'ok' : outcome === 'ok' || outcome === 'deny' ? outcome : 'fail'
+  const subs = n0(before.sub) + (sub === true ? 1 : 0)
+  const deny = n0(before.deny) + (o === 'deny' ? 1 : 0)
+  recent[label] = { at, ok: o === 'ok', n: n0(before.n) + 1, oks: n0(before.oks) + (o === 'ok' ? 1 : 0), fails: n0(before.fails) + (o === 'fail' ? 1 : 0),
+    ...(deny ? { deny } : {}), tier, ...(subs ? { sub: subs } : {}) }
   return recent
 }
 
@@ -126,15 +145,22 @@ function byTier(recent, known) {
 
 // 설계 메모: 공유 cyan · 개별 gold · a count above 0 bright bold, 0회 dim. `at` = with the call time (넓은 창 3줄).
 export const TIER_INK = { 공유: 'cyan', 개별: 'gold' }
+// 10-24: «✓10 ✕2» — the mark and its number as two segments in the result ink; a 0 (✓0 · ✕0) dim, mark and number.
+function tally(look, k) {
+  const ink = k > 0 ? { color: look.color } : { dim: true }
+  return [{ text: look.glyph, ...ink }, { text: String(k), ...ink }]
+}
 function item(label, v, at) {
   if (!v) return [{ text: label + ' ' }, { text: '0회', dim: true }]
   // R7a: the subagents' share after the count — «hindsight 3회 (서브 2)»
   const subs = Number.isFinite(v.sub) && v.sub > 0 ? [{ text: ' (서브 ' + v.sub + ')', color: 'sub' }] : []
+  // 10-24: successes and failures always, refusals (⊘) only once there is one — «hindsight 12회 ✓9 ✕2 ⊘1»
+  const denied = n0(v.deny) > 0 ? [{ text: ' ' }, { text: '⊘' + v.deny, color: 'sub' }] : []
   return [{ text: label + ' ' }, { text: (v.n || 1) + '회', color: 'bright', bold: true }, ...subs, { text: ' ' }, ...(at ? [{ text: hhmm(v.at) + ' ', color: 'sub' }] : []),
-    v.ok ? { text: '✓', color: RESULT_LOOK.ok.color } : { text: '✕', color: RESULT_LOOK.fail.color }]
+    ...tally(RESULT_LOOK.ok, n0(v.oks)), { text: ' ' }, ...tally(RESULT_LOOK.fail, n0(v.fails)), ...denied]
 }
 
-// One tier's systems in a row: «공유 hindsight 12회 18:41 ✓ · kumiho 0회» · nothing in it = «개별 0회».
+// One tier's systems in a row: «공유 hindsight 12회 18:41 ✓10 ✕2 · kumiho 0회» · nothing in it = «개별 0회».
 function tierRow(tier, items, at) {
   const head = { text: tier, color: TIER_INK[tier] }
   if (!items.length) return [head, { text: ' ' }, { text: '0회', dim: true }]
@@ -143,12 +169,14 @@ function tierRow(tier, items, at) {
   return segs
 }
 
-// 띠 1줄 (dock 없는 창 · 띠가 80칸 미만): «◎ 기억 · 공유 hindsight 12회 ✓ · kumiho 0회 · 개별 km:search 19회 ✓» — both tiers
-// always, every known system with its count (설계 메모: 이 줄엔 시각 없음); before the first call it ends with «· 시작
+// 띠 1줄 (dock 없는 창 · 띠가 80칸 미만): «◎ 기억 · 공유 hindsight 12회 ✓10 ✕2 · kumiho 0회 · 개별 km:search 19회 ✓19 ✕0» — both tiers
+// always, every known system with its count (설계 메모: 이 줄엔 시각 없음 — 10-25: `at` 이면 시각 있음, 아래); before the first call it ends with «· 시작
 // HH:MM» (counted since).
-export function memorySegments(recent, startedAt, known) {
+// 10-25 (주인 16:29 «'기억'쓴 게 가장 먼저 나와야 … 잘리면 안돼요»): `at` = each called system with its last call time too
+// («hindsight 31회 (서브 1) 16:35 ✓30 ✕0») — the band draws it so (band.js memoryLines: right under ▣, wrapped, never cut).
+export function memorySegments(recent, startedAt, known, at) {
   const segs = [{ text: '◎ ', color: 'cyan' }, { text: '기억' }]
-  for (const g of byTier(recent, known)) segs.push({ text: ' · ' }, ...tierRow(g.tier, g.items, false))
+  for (const g of byTier(recent, known)) segs.push({ text: ' · ' }, ...tierRow(g.tier, g.items, Boolean(at)))
   if (!called(recent).length) segs.push({ text: ' · 시작 ' + hhmm(startedAt), dim: true })
   return segs
 }

@@ -2,7 +2,8 @@
 // scope: 화면 v1 (봇 v1 발주 10-17 · 41번 손그림 배치 검토 ①~④) — v0 핵심 4칸 + 예약 작업 위에:
 // · Main = the conversation itself (봇 10-17, G6 «대화가 흐르면 충족»): nothing is drawn for it.
 // · 띠(입력칸 위, AbovePrompt): 좁은 창 = ▣ 시스템 → 나무 → 도구 → 기억 → 예약 (아래부터 접힘) · 칸이 오른쪽에 붙은
-//   넓은 창 = ▣ + 도구 ⋮ 기억 좌우 2단. 칸(/mh, Pane) = 나무 표(Project : Type : 모델:추론) → team claude → 예약 묶음.
+//   넓은 창 = ▣ + 도구 ⋮ 기억 좌우 2단 — 10-25(주인 16:29)부터 = 어느 배치든 ▣ → 기억(줄바꿈 · 안 자름) → 나무 → 도구 →
+//   예약, 넘치면 엔진이 띠를 스크롤(band.js bandNeed). 칸(/mh, Pane) = 나무 표(Project : Type : 모델:추론) → team claude → 예약 묶음.
 // · Reads: config (MODS_HARNESS_CONFIG, else <plugin>/config/local.config.json) · session-lane registry (read only)
 //   · launchctl list · ~/Library/LaunchAgents/*.plist · crontab -l · team claude status addresses (curl GET, only
 //   while the pane is up; names in the answer are swapped for random ids at once, accounts.js · team.js). Writes: only
@@ -18,29 +19,36 @@
 // Loader rules (claude plugin validate): `$` only as `$.noun.method(...)` literals, passed only to top-level functions
 // of this file · `$.env.get` with literal names · `on('<literal>')` · no dynamic import.
 import { parsePlistXml, isBinaryPlist } from './lib/plist.js'
-import { noLaunchctl, parseLaunchctlList, parseCrontab, jobFromPlist, jobFromCron, jobFromSession, sessionCrons, buildGroups, cronHead, ownJobs, OWN_SHOW } from './lib/jobs.js'
-import { parseEntry, parseLive, flatten, familyOf, findMe, myRegistryId, meFirst, bandTreeSegments, paneTree, splitFamilies, othersHead, subsPressOf, aliveAfterEnd, overOf, LOOK } from './lib/tree.js'
-import { noteSpawn, noteEnd, syncList, shownAgents, pruneAgents, parseAgents, threadNote, noteThread, mergeThreads, threadRecord } from './lib/agents.js'
-import { sigOf, matchMemory, tierOf, callOk, countMemory, memorySegments, memoryRows, knownMemory, subLoop } from './lib/memory.js'
+import { noLaunchctl, parseLaunchctlList, parseCrontab, jobFromPlist, jobFromCron, jobFromSession, sessionCrons, buildGroups, cronHead, ownJobs, OWN_SHOW, jobId } from './lib/jobs.js'
+import { parseEntry, parseLive, flatten, familyOf, findMe, myRegistryId, meFirst, bandTreeSegments, paneTree, splitFamilies, othersHead, subsPressOf, tailPressOf, aliveAfterEnd, overOf, stateOf, LOOK } from './lib/tree.js'
+import { noteSpawn, noteEnd, syncList, shownAgents, pruneAgents, parseAgents, threadNote, noteThread, mergeThreads, threadRecord, noteActive, noteCall, reapDue, workingState } from './lib/agents.js'
+import { sigOf, matchMemory, tierOf, callOk, memoryOutcome, countMemory, memorySegments, memoryRows, knownMemory, subLoop } from './lib/memory.js'
 import { callOf, emptyCalls, startCall, endCall, toolKinds } from './lib/calls.js'
 import { teamModel, teamBlock, teamHead, TEAM_SECTIONS, isClaudeAnswer, accountKeyOf, accountArrow } from './lib/team.js'
 import { SKIN_DEFAULT, skinOf, skinCommand, railLabel, railState } from './lib/skin.js'
 import { stripNames, nameOf, teamRequest, orderPlan, priorityRequest, actWord, callNote, is2xx, ORDER_DIRS } from './lib/accounts.js'
-import { systemSegments, systemPills, bandLines, paneLines, systemName, rowsOf, inlineRows, reaskRows, hintPlan, bandKeep, actionOf, backHead, PANE_PRESS } from './lib/band.js'
-import { projectGroups, projectLines, endedToday, boundProjectOf, boundThreads, withThreadGroups, closePlan, shownGroups, childProjects, dispatchFailedOf } from './lib/project.js'
+import { systemSegments, systemPills, bandLines, paneLines, systemName, rowsOf, inlineRows, reaskRows, hintPlan, bandKeep, actionOf, backHead, PANE_PRESS, bandNeed, memoryLines } from './lib/band.js'
+import { projectGroups, projectLines, endedToday, boundProjectOf, boundThreads, withThreadGroups, closePlan, shownGroups, childTimes, newestBound, dispatchFailedOf, sessionLive, blockedAcross, boardRoomOf, placesLinkFree, sessionLoops,
+  sessionGraph, graphBand, newlyBlocked, setProjectDisplay, shownProject, lastBySession, projectKeyOf } from './lib/project.js'
+import { parseStages, roomTitle, roomClosed, pickStageBoard, boardStageOf, pickRooms, roomProjectId, graphMarkMs, currentRoom, shortShown } from './lib/stages.js' // 11-13 3번 그래프: 방 01 단계 목록 · 제목 · 닫힘 (웹 규칙 그대로)
 import { parseHidden } from '../session/core.js' // 10-20 패널 ✕: the projects taken off the list (read only — the session lane writes it)
 import { paneHead, teamLegend } from './lib/legend.js'
-import { labelOk, boardRoom, boardPath, parseBoard, boardSummary, projectLabel, foldBindings } from '../session/core.js'
+import { labelOk, boardRoom, boardPath, autoBoardPlaces, parseBoard, parseStageBoard, boardSummary, projectLabel, projectName, foldBindings } from '../session/core.js'
 import { uiSettings, boardSettings } from './lib/settings.js'
-import { setBotDisplay } from './lib/display.js'
-import { segText, segWidth, drawable, paneLook, pressRuns, PANE_BG, HOVER_BG } from './lib/text.js'
+import { PROBE_SH, COUNT_SH, TOOLCHECK_TOOLS, TOOLCHECK_EXTRA, parseProbe, parseCounts, parseArgv, mcpNames, toolcheckRecord, toolcheckSummary } from './lib/toolcheck.js'
+import { safeName as registryName } from '../session/core.js' // the registry id rule (selfInfo: MH_SESSION_ID, else the bot)
+import { setBotDisplay, botShown } from './lib/display.js'
+import { fullGraph } from './lib/fullgraph.js'
+import { setGraphGlyphs } from './lib/glyphs.js'
+import { planJsonDir, dropGoneMarks } from './lib/jsondir.js' // 11-01: read only new or changed registry / live files
+import { segText, segWidth, strWidth, drawable, paneLook, pressRuns, PANE_BG, HOVER_BG } from './lib/text.js'
 import { MODEL_PRESS, EFFORTS, withPick, tidyPick, nextOf, pickerRows, namesModel } from './lib/modelpick.js'
 import { emptyUsage, seedUsage, addStep, addWall } from './lib/usage.js'
 import { targetOf, rehome, parseHere, parseClients, pickClient, pickLanded, findWindow, backOption, parseBack, formatBack, splitPlace, jumpPlan, backHere, backPlan, REFUSE_TEXT, LOST, HERE_FMT, CLIENT_FMT, WINDOWS_FMT } from './lib/jump.js'
 // 10-25 창 어댑터: every tmux argv is built in src/lib/window/tmux.js (pure); this file only runs them — own import line
 import { sessionNameArgv, hereArgv, listWindowsArgv, listSessionsArgv, listClientsArgv, showOptionArgv, setOptionArgv, unsetOptionArgv } from '../lib/window/tmux.js'
 import { pickBackend, TMUX_NAME } from '../lib/window/index.js' // which window tool this session is in (caps.jump)
-// Same two lines in the four lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
+// Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 let optInAnchor
 async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
 
@@ -71,11 +79,14 @@ const S = {
   act: { state: 'idle', since: 0, model: null, effort: null },
   entries: new Map(), // registry file name → last good entry
   lives: new Map(), // live file name → last good record
-  memory: {}, // label → { at, ok, n, tier } (n = calls since the session started)
+  marks: new Map(), // 11-01: '<dir>/<file name>' → 'size:mtimeMs' of its last good read (lib/jsondir.js · readJsonDir)
+  memory: {}, // label → { at, ok, n, oks, fails, deny?, tier, sub? } (n = calls since the session started · memory.js countMemory)
   calls: emptyCalls(), // 도구: skills · MCP tools · plugins running now and the last of each kind
   pane: { placed: false, placement: null }, // the /mh pane: drawn? 'dock' (right of the transcript) or 'inline'
   view: null, // the band's last viewport { rows, isFullscreen }
   bandRoom: null, // rows the band had for its own lines at its last drawing
+  memRows: 1, // 10-25: rows ◎ 기억 took at the band's last drawing (band.js memoryLines — wrapped, never cut) · for bandKeep
+  bandOver: false, // 10-25: the band's last drawing was taller than its rows (the engine scrolls it) — the hint names the keys
   openRoom: null, // bandRoom as it was when the pane was opened — kept while the pane is up (band.js inlineRows)
   paneRows: null, // body rows of the pane while it sits inline (Pane render) — for band.js reaskRows
   reasked: null, // the window size («<cols>x<rows>») a height was last re-asked for — once per size
@@ -83,16 +94,23 @@ const S = {
   team: { model: null, fetchedAt: null }, // team claude, name-free (team.js teamModel)
   jobs: { plist: [], cron: [], list: new Map(), loaded: false, error: null, dirMtime: null, plistAt: 0, collectedAt: null },
   groups: [],
+  loopGrades: new Map(), // 11-09 프로젝트 그래프: jobId → { project, grade: exact|est|outside } of each session wake-up in groups (project.js loopGrade)
   expanded: null,
-  cronAll: false, // «/mh 예약»: every bot's 예약, not only this bot's (jobs.js cronHead · 설계 메모 숨김 기능)
+  cronAll: false, // «/mh 예약 타봇» (11-09 · was «/mh 예약»): every bot's 예약, not only this bot's (jobs.js cronHead · 설계 메모 숨김 기능)
+  graphOpen: true, // 11-09 /mh 칸 «이 세션 프로젝트 그래프» (봇 시안 ⓓ): open by default · r / a press folds it · a newly blocked session opens it once
+  graphPrev: null, // 11-09: the blocked sessions on the graph at the last board read (project.js newlyBlocked · null = not read yet = baseline)
   projDetail: false, // «/mh 프로젝트»: each project's sessions and its board's last lines (project.js · 설계 메모)
   projOpen: new Set(), // 10-19 I1: the project lines pressed, one by one — open ones, or under projDetail the shut ones (project.js projKey · session only)
   boards: { files: new Map(), rooms: new Map(), byProject: new Map() }, // consult boards, read while the pane is up
+  // 11-13 3번 그래프: each room-linked project's 01 단계 목록 + 닫힘 판정 (refreshStages) · files = path → { mtimeMs, text } (read again
+  // only when the mtime moved)
+  stages: { files: new Map(), byProject: new Map(), rooms: { at: null, names: [], ids: new Map(), root: null } },
   timers: [],
   busy: {},
   sig: '',
   liveDirReady: false,
   live: { busy: false, due: false }, // 봇 R3: a live write is out · a beat came while it was (beat — one writer)
+  tc: null, // 10-26 도구 점검표: { ok, total, missing, measured, at } of this session (toolcheck.js toolcheckSummary)
   usage: null, // G7 totals of this process (kept across /clear) — seeded at session.start, see seedMeter
   // v3 (봇 B · ②): screen state of this session only — nothing written but the press count
   toolsOpen: new Set(), // 도구 kinds folded open in the band ('skill' · 'mcp' · 'plugin')
@@ -127,7 +145,7 @@ const S = {
   threads: new Map(),
   othersOpen: false,
   lowerOpen: true, // r2 (봇): the pane's lower part (TeamClaude) — folded by its boundary line (f)
-  cronOpen: false, // r2 (owner 15:41): the pane's «◷ 예약 … ▸» line opened (r · click)
+  cronOpen: false, // 11-09: the 예약 block shown under the graph — «/mh 예약» (or «/mh <봇>») shows it, «/mh 예약» / its head hides it · no folded line any more
   aboutOpen: false, // 11-08: the pane's «ⓘ 이게 뭔가 ▸» line opened (i · click · legend.js aboutLines) — screen state only
   // 10-24 (B): the 예약 lines pressed open (jobs.js jobId — stays the same across redraws and re-reads), each showing its
   // detail; apart from the whole-list fold (S.expanded · mh-own). Screen state of this session only.
@@ -137,6 +155,9 @@ const S = {
   kidsOpen: new Map(),
   // R6 (봇 ②): the sessions whose subagents are pressed open — every other one's folded into «서브 N ▸»
   subsOpen: new Set(),
+  // 11-17 (주인 00:55 · 봇 brief_pane_tail_expand_1117): the session rows whose « +N» is pressed open — a «tail» row
+  // under each with every folded item (tree.js paneTree tailOpen) · every other shut · screen state of this session only
+  tailOpen: new Set(),
   // r2 C: this session's own wake-ups as the last classic Stop gave them (jobs.js sessionCrons)
   crons: [],
   here: { at: 0, v: null }, // r2 B: this pane's tmux window id (jump.js parseHere), read again after HERE_MS
@@ -262,6 +283,11 @@ async function loadSettings($) {
   }
   const s = uiSettings(raw, home)
   setBotDisplay(s.botDisplay)   // ui.bot_display (주인 10-18 18:21): drawn names only
+  setGraphGlyphs(s.graphGlyphs) // 11-13 ui.graph_glyphs: the graph's two glyph sets (glyphs.js)
+  // 11-09 (주인 15:13 · 봇 확정 이름 표): session.project_display = the projects' shown names (project.js projectShown —
+  // the same table the web board reads) · drawn names only, keys stay
+  const sess = raw && typeof raw === 'object' && raw.session && typeof raw.session === 'object' ? raw.session : null
+  setProjectDisplay(sess ? { session: { project_display: sess.project_display } } : null)
   return s
 }
 
@@ -343,13 +369,16 @@ async function writeLive($) {
     }
     const now = await $.clock.now()
     const rec = {
-      version: 2, id, session_uuid: S.me.uuid, bot: S.me.bot, activity: S.act.state, since: S.act.since,
+      version: 2, id, session_uuid: S.me.uuid, bot: S.me.bot, activity: actState(), since: S.act.since,
       last_seen: now, model: S.act.model, effort: S.act.effort, usage: S.usage, press: S.press,
       // r2: what other windows draw under this session — its subagents and the heads of the threads it saw
-      agents: shownAgents(S.agents, now).map((a) => ({ id: a.id, type: a.type, description: a.description, model: a.model, parentId: a.parentId, status: a.status, at: a.at, endAt: a.endAt })),
+      agents: shownAgents(S.agents, now).map((a) => Object.assign({ id: a.id, type: a.type, description: a.description, model: a.model, parentId: a.parentId, status: a.status, at: a.at, endAt: a.endAt },
+        a.status === 'waiting' && Number.isFinite(a.turnEndAt) ? { turnEndAt: a.turnEndAt } : {})), // 10-24: «끝남·대기 N분»
       threads: threadRecord(S.threads),
       // r2 C: this session's wake-ups, for every window's 예약 칸 (jobs.js jobFromSession)
       crons: S.crons,
+      // 10-26 도구 점검표: the summary only (the whole record = <state_dir>/toolcheck/<id>.json)
+      toolcheck: S.tc,
     }
     const path = S.cfg.liveDir + '/' + safeName(id) + '.json'
     const tmp = path + '.tmp-' + now
@@ -358,6 +387,66 @@ async function writeLive($) {
   } catch (err) {
     /* next beat retries */
   }
+}
+
+// ── 10-26 도구 점검표 (toolcheck.js · 주인 10-26 00:52 «예») ──
+// Once per session start (a hot reload measures again and overwrites): never awaited by the start hook, every failure
+// swallowed — the session goes on whatever happens here. Two process runs (probe · counts) at 4 s each at most, a
+// few config reads. Writes <state_dir>/toolcheck/<id>.json (one line, temp → mv, folder 0700) and puts the summary on
+// the ▣ line and into the live record (next beat). id = the registry id rule (MH_SESSION_ID, else the bot's name).
+// The cap is generous on purpose: nothing waits on it, and bots are relaunched together when the Mac is busiest
+// (measured 0.4–0.9 s at load 55–60, 10-26) — a tight cap would leave «못 잼» exactly then, with no retry.
+const TC_TIMEOUT_MS = 4000
+async function runToolcheck($, cwd) {
+  const t0 = await $.clock.now()
+  let uuid = null
+  try { uuid = await $.session.id() } catch (err) { uuid = null }
+  let probe = null
+  try {
+    const r = await $.process.run(['sh', '-c', PROBE_SH, 'mh-toolcheck', uuid || '', ...TOOLCHECK_TOOLS, ...TOOLCHECK_EXTRA], { timeoutMs: TC_TIMEOUT_MS })
+    probe = r && r.exitCode === 0 ? parseProbe(r.stdout) : null
+  } catch (err) { probe = null }
+  const argv = parseArgv(probe && probe.argv)
+  let counts = []
+  if (argv.plugin_dirs.length) {
+    try {
+      const r = await $.process.run(['sh', '-c', COUNT_SH, 'mh-toolcount', ...argv.plugin_dirs], { timeoutMs: TC_TIMEOUT_MS })
+      counts = r && r.exitCode === 0 ? parseCounts(r.stdout) : []
+    } catch (err) { counts = [] }
+  }
+  const mcp = []
+  for (const c of argv.mcp_configs.slice(0, 8)) {
+    let servers = null
+    try { servers = mcpNames(c.trim().startsWith('{') ? c : await $.fs.read(c, 'text')) } catch (err) { servers = null }
+    mcp.push({ config: c.trim().startsWith('{') ? '(inline)' : c, servers })
+  }
+  let version = null
+  try { const v = await $.session.version(); version = v && v.version ? v.version : null } catch (err) { version = null }
+  const env = {}
+  try { env.MODS_HARNESS_BOT = (await $.env.get('MODS_HARNESS_BOT')) || null } catch (err) { env.MODS_HARNESS_BOT = null }
+  try { env.DISCORD_STATE_DIR = (await $.env.get('DISCORD_STATE_DIR')) || null } catch (err) { env.DISCORD_STATE_DIR = null }
+  try { env.MH_SESSION_ROLE = (await $.env.get('MH_SESSION_ROLE')) || null } catch (err) { env.MH_SESSION_ROLE = null }
+  try { env.MH_SESSION_DEPTH = (await $.env.get('MH_SESSION_DEPTH')) || null } catch (err) { env.MH_SESSION_DEPTH = null }
+  let sid = null
+  try { sid = (await $.env.get('MH_SESSION_ID')) || null } catch (err) { sid = null }
+  const id = sid || (env.MODS_HARNESS_BOT ? registryName(env.MODS_HARNESS_BOT) : null)
+  const at = await $.clock.now()
+  const rec = toolcheckRecord({ at: new Date(at).toISOString(), ms: at - t0, id, uuid, version, cwd, env, probe, counts, mcp })
+  S.tc = toolcheckSummary(rec)
+  // not measured (the probe did not run) = no file: the live record says measured:false, nothing more is run
+  const cfg = rec.summary.measured ? S.cfg || (await loadSettings($)) : null
+  if (id && cfg && cfg.stateDir) {
+    const dir = cfg.stateDir + '/toolcheck'
+    const path = dir + '/' + safeName(id) + '.json'
+    const m = await $.process.run(['sh', '-c', 'umask 077; mkdir -p "$1" && chmod 700 "$1"', 'mh-dir', dir], { timeoutMs: 5000 })
+    if (m.exitCode === 0) {
+      const tmp = path + '.tmp-' + at
+      await $.fs.write(tmp, JSON.stringify(rec) + '\n')
+      await $.process.run(['mv', '-f', tmp, path], { timeoutMs: 5000 })
+    }
+  }
+  if (rec.summary.measured && S.cfg && S.me.registryId) await beat($) // not measured: the next timed beat carries it
+  return rec
 }
 
 // ── G7 meter (observe only: a failure here never touches the turn) ──
@@ -379,6 +468,14 @@ async function bumpUsage($, fn) {
   } catch (err) {
     /* metering is observe-only: a failure never reaches the turn; the totals stay in memory and the live file */
   }
+}
+
+// 10-25 (주인 21:36): the state this session shows and writes — its own turn's (S.act.state), raised from idle to busy
+// while one of its subagents still works (agents.js workingState). The engine's list is read every SESSIONS_MS
+// (syncAgents) and a subagent's run end redraws at once (turn.complete agentId → noteEnd → syncAgents), so the session
+// goes back to its own state as soon as the last one ends.
+function actState() {
+  return workingState(S.act.state, S.agents)
 }
 
 async function setActivity($, state) {
@@ -414,20 +511,27 @@ async function readHidden($) {
   }
 }
 
+// 11-01 (내부 작업 기록): one list per folder, a read only for a file new or changed since its last good
+// read (lib/jsondir.js — the list's own size + mtimeMs). Unchanged otherwise: a name gone = dropped · a read or parse that
+// fails = the last good copy kept and read again next tick (its mark is set only after a good parse) · a list that fails
+// = every name dropped, as before (and every mark, so the next good list reads all again).
 async function readJsonDir($, dir, cache, parse) {
-  let names = []
+  let plan = { names: [], read: [] }
   try {
-    const list = await $.fs.list(dir)
-    names = list.map((x) => (typeof x === 'string' ? x : x && x.name)).filter((n) => typeof n === 'string' && n.endsWith('.json'))
+    plan = planJsonDir(dir, await $.fs.list(dir), S.marks)
   } catch (err) {
-    names = []
+    plan = { names: [], read: [] }
   }
-  const keep = new Set(names)
+  const keep = new Set(plan.names)
   for (const k of [...cache.keys()]) if (!keep.has(k)) cache.delete(k)
-  for (const n of names) {
+  dropGoneMarks(dir, plan.names, S.marks)
+  for (const f of plan.read) {
     try {
-      const v = parse(await $.fs.read(dir + '/' + n, 'text'))
-      if (v) cache.set(n, v)
+      const v = parse(await $.fs.read(dir + '/' + f.name, 'text'))
+      if (v) {
+        cache.set(f.name, v)
+        if (f.mark !== null) S.marks.set(f.key, f.mark)
+      }
     } catch (err) {
       /* torn or vanished file: keep the last good copy */
     }
@@ -444,11 +548,68 @@ async function syncAgents($, noted) {
   const changed = list ? syncList(S.agents, list, now) : false
   const before = S.agents.size
   pruneAgents(S.agents, now)
-  if (noted || changed || S.agents.size !== before) {
+  const reaped = list ? await reapAgents($, now) : false
+  if (noted || changed || reaped || S.agents.size !== before) {
     S.sig = ''
     await beat($)
     await redraw($)
   }
+}
+
+// 10-24 끝난 서브 닫기 (agents.js reapDue · ui.subagent_reap_min): this session's own subagents only — S.agents, never another
+// window's live file. One past the limit since its last turn ended, still «waiting» and held by a shell the 2-min timeout
+// moved back = TaskStop through the engine's own tool call (the shell goes with it); any other such one = told, not closed.
+// Each is tried once (reapAt); a refusal or a failed call is said, never retried.
+async function reapAgents($, now) {
+  const due = reapDue(S.agents, now, S.cfg ? S.cfg.reapMs : 0)
+  if (!due.stop.length && !due.mark.length) return false
+  // all marked tried before the first await: a list read overlapping this one (a run end's) picks none of them again
+  for (const a of [...due.stop, ...due.mark]) a.reapAt = now
+  for (const due0 of [...due.stop, ...due.mark]) {
+    let a = due0
+    const stopDue = due.stop.includes(a)
+    const end0 = a.turnEndAt // the turn end this decision is about
+    const mins = Math.floor((now - end0) / 60000)
+    const name = a.description || a.type
+    let stop = stopDue
+    if (stop) {
+      // a timer must not open a permission dialog: closed only where the session's own rules already allow TaskStop
+      let decision = null
+      try { decision = ((await $.tool.check({ tool: 'TaskStop', input: { task_id: a.id } })) || {}).decision } catch (err) { decision = null }
+      if (decision !== 'allow') {
+        stop = false
+        a.reapNote = '알림(허락 필요)'
+      }
+      // 재검(10-24 C1·C2): the book entry may have been replaced (a list read · a spawn answer) and the subagent may have
+      // resumed — or resumed and ended another turn — while the check was out. Read the book again: still waiting, the
+      // SAME turn end, still past the limit, still held — else nothing is done or said (it is due again later if so)
+      const cur = S.agents.get(a.id)
+      const now2 = await $.clock.now()
+      if (!cur || cur.status !== 'waiting' || cur.turnEndAt !== end0 || now2 - end0 < (S.cfg ? S.cfg.reapMs : 0) || !S.cfg || !S.cfg.reapMs ||
+        (stop && !(cur.held && !cur.deliberate))) {
+        if (cur) { cur.reapAt = undefined; cur.reapNote = undefined }
+        a.reapAt = undefined
+        a.reapNote = undefined
+        continue
+      }
+      if (cur !== a) { cur.reapAt = now; cur.reapNote = a.reapNote; a = cur }
+    }
+    if (stop) {
+      try {
+        const out = await $.tool.call({ tool: 'TaskStop', task_id: a.id })
+        a.reapNote = out && (out.deny || out.isError) ? '닫기 실패: ' + String(out.deny || out.text || '거절').replace(/\s+/g, ' ').slice(0, 60) : '닫음'
+      } catch (err) {
+        a.reapNote = '닫기 실패: ' + errText(err)
+      }
+    } else if (!a.reapNote) {
+      a.reapNote = '알림'
+    }
+    const line = stop
+      ? (a.reapNote === '닫음' ? '끝난 서브 닫음 · ' : '끝난 서브 ' + a.reapNote + ' · ') + name + ' · 턴 끝 ' + mins + '분 · 시한 넘긴 셸 매달림'
+      : '서브 ' + name + ' · 턴 끝 ' + mins + '분째 대기 — 필요 없으면 TaskStop ' + a.id
+    try { $.ui.toast(line) } catch (err) { /* observe only */ }
+  }
+  return true
 }
 
 async function refreshSessions($) {
@@ -520,7 +681,8 @@ async function readBoardNote($, path) {
   const had = S.boards.files.get(path)
   if (had && had.mtimeMs === st.mtimeMs) return had
   try {
-    const rec = { mtimeMs: st.mtimeMs, entries: parseBoard(await $.fs.read(path, 'text')) }
+    const text = await $.fs.read(path, 'text')
+    const rec = { mtimeMs: st.mtimeMs, entries: parseBoard(text), stages: parseStageBoard(text) }
     S.boards.files.set(path, rec)
     return rec
   } catch (err) {
@@ -528,9 +690,32 @@ async function readBoardNote($, path) {
   }
 }
 
-async function refreshBoards($) {
+// Which of these places are links (symlinks): $.fs has no lstat → one `sh [ -L ]` over all of them (the session lane's
+// linkFree test, batched: it prints the index of each link). → Set of the link places, or null when there is no clean
+// answer (a failed / thrown / odd run = not proven; the caller then reads none of those boards). Local, read only.
+const LINK_LIST_SH = 'i=0; for p do [ -L "$p" ] && echo "$i"; i=$((i+1)); done; exit 0'
+async function linkedPlaces($, places) {
+  try {
+    const r = await $.process.run(['sh', '-c', LINK_LIST_SH, 'mh-board-links', ...places], { timeoutMs: 5000 })
+    if (!r || r.exitCode !== 0 || typeof r.stdout !== 'string') return null
+    const links = new Set()
+    for (const t of r.stdout.split('\n').map((x) => x.trim()).filter(Boolean)) {
+      if (!/^\d+$/.test(t) || Number(t) >= places.length) return null
+      links.add(places[Number(t)])
+    }
+    return links
+  } catch (err) {
+    return null
+  }
+}
+
+// 11-09 (봇 시안 ⓕ «칸이 닫혀도 막힘은 보여야»): the band's graph line shows 막힘 while the pane is closed, so the boards are
+// read then too — at most every BEAT_MS (the pane up = every refresh, as before) · force = a press asked for them now.
+async function refreshBoards($, force) {
   const cfg = S.cfg ? S.cfg.board : null
-  if (!cfg || !S.pane.placed || S.busy.boards) return
+  if (!cfg || S.busy.boards) return
+  if (!S.pane.placed && !force && Number.isFinite(S.boards.at) && S.now - S.boards.at < BEAT_MS) return
+  S.boards.at = S.now
   S.busy.boards = true
   try {
     const byProject = new Map()
@@ -538,42 +723,150 @@ async function refreshBoards($) {
       S.boards.byProject = byProject // empty = every project «게시판 설정 없음»
       return
     }
-    const notes = new Map() // project → [path]
+    const notes = new Map() // project → Map(path → parent id)
+    const autoPlaces = new Map() // auto board path → the places on its way (core.js autoBoardPlaces)
     for (const e of S.entries.values()) {
       if (!e || e.role !== 'child' || typeof e.parent_id !== 'string' || !e.parent_id || !labelOk(e.project)) continue
       const project = projectLabel(cfg.projects, e.project)   // 10-18: the session lane's board path uses the listed name too
       const have = new Set()
       for (const n of [project, cfg.project_rooms[project]]) if (n && await roomExists($, cfg.board_root, n)) have.add(n)
-      const room = boardRoom(project, cfg, (n) => have.has(n))
-      if (!notes.has(project)) notes.set(project, new Set())
-      if (room) notes.get(project).add(boardPath(cfg, room, e.parent_id, project))
+      // 11-09 round 2: no dated room → the project's auto board <board_root>/_boards/<name> (project.js boardRoomOf — the
+      // session lane's order); the ◈ line's «게시판 없음» turns into real counts for those projects
+      const pick = boardRoomOf(project, cfg, (n) => have.has(n))
+      if (!notes.has(project)) notes.set(project, new Map())
+      if (!pick) continue
+      const path = boardPath(cfg, pick.room, e.parent_id, project)
+      notes.get(project).set(path, e.parent_id)
+      if (pick.auto) autoPlaces.set(path, autoBoardPlaces(cfg, pick.room, path))
     }
+    // an auto board with a link (symlink) anywhere on its way is not read (the session lane's linkFree rule) — one batched
+    // check per refresh, only when an auto board is in play
+    const links = autoPlaces.size ? await linkedPlaces($, [...new Set([...autoPlaces.values()].flat())]) : null
+    // 11-09 프로젝트 그래프: 열린 막힘 = per session — a writer whose last status line (결정·막힘·끝) in a board file is a 막힘
+    // and that is a session not over (project.js blockedAcross · sessionLive · the one end rule); c.openBlocks = the number
+    // of blocked sessions (union over the project's files). c.blocks stays the cumulative count the ◈ line draws.
+    const rowById = new Map()
+    for (const e of S.entries.values()) if (e && typeof e.id === 'string') rowById.set(e.id, e)
+    const liveById = new Map()
+    for (const r of S.lives.values()) if (r && typeof r.id === 'string') liveById.set(r.id, r)
+    const isLive = (id) => sessionLive(rowById.get(id) || null, liveById.get(id) || null)
     for (const [project, paths] of notes) {
-      const c = { decisions: 0, blocks: 0, questions: 0, open: 0 }
+      const c = { decisions: 0, blocks: 0, questions: 0, open: 0, openBlocks: 0 }
+      const lists = []
       let found = 0
       let error = false
       let last = []
-      for (const path of paths) {
+      const stageBoards = []
+      for (const [path, parentId] of paths) {
+        if (autoPlaces.has(path) && !placesLinkFree(autoPlaces.get(path), links)) continue
         const rec = await readBoardNote($, path)
         if (!rec) continue
         found++
         if (rec.error) error = true
+        if (rec.stages) stageBoards.push({ parentId, path, ...rec.stages })
         const sum = boardSummary(rec.entries, 0)
         c.decisions += sum.decisions.length
         c.blocks += sum.blocks.length
         c.questions += sum.questions
         c.open += sum.openQuestions
+        lists.push(rec.entries)
         last = [...last, ...rec.entries.slice(-3)]
       }
+      const openList = blockedAcross(lists, isLive) // per file, then the union by session id
+      c.openBlocks = openList.length
       last.sort((a, b) => String(a.at).localeCompare(String(b.at)))
-      byProject.set(project, found ? { status: error && !c.decisions && !c.blocks && !c.questions ? 'error' : 'ok', counts: c, last: last.slice(-3) } : { status: 'none' })
+      // 11-13 3번 그래프: lastBy = each session's last board line (project.js lastBySession — the session row's tail and time)
+      byProject.set(project, found ? { status: error && !c.decisions && !c.blocks && !c.questions ? 'error' : 'ok', counts: c, last: last.slice(-3), openList, lastBy: lastBySession(lists), stageBoards } : { status: 'none' })
     }
     S.boards.byProject = byProject
+    await refreshStages($)
+    graphOpenCheck()
   } catch (err) {
     /* keep the last good counts */
   } finally {
     S.busy.boards = false
   }
+}
+
+// 열린 짝 방 → 열린 project_id 방(표지 최근) → 닫힌 짝 방 → 닫힌 project_id 방.
+// 방 목록과 00 project_id는 60초마다 훑는다. 게시판 경로는 boardRoom 그대로다.
+// 01·02·03은 수정 시각 캐시, 읽기 실패는 마지막 좋은 방을 유지한다.
+const STAGE_FILE_MAX = 1024 * 1024
+async function stageFile($, path) {
+  let st = null
+  try { st = await $.fs.stat(path) } catch (err) { st = null }
+  if (!st) { S.stages.files.delete(path); return { text: null } }
+  const had = S.stages.files.get(path)
+  if (had && had.mtimeMs === st.mtimeMs) return had
+  if (Number.isFinite(st.size) && st.size > STAGE_FILE_MAX) { S.stages.files.delete(path); return { text: null, big: true } }
+  try {
+    const text = String(await $.fs.read(path, 'text'))
+    if (text.length > STAGE_FILE_MAX) { S.stages.files.delete(path); return { text: null, big: true } }
+    const rec = { mtimeMs: st.mtimeMs, text }
+    S.stages.files.set(path, rec)
+    return rec
+  } catch (err) {
+    return had ? { ...had, error: true } : { text: null, error: true }
+  }
+}
+async function refreshStages($) {
+  const cfg = S.cfg ? S.cfg.board : null
+  if (!cfg || !cfg.board_root) { S.stages.byProject = new Map(); return }
+  const table = cfg.projects
+  const projects = new Set()
+  const lives = liveMap()
+  for (const e of S.entries.values()) {
+    if (!e || overOf(e, lives.get(e.id) || null)) continue
+    const p = projectKeyOf(e, (x) => projectLabel(table, x), attachOf)
+    if (p) projects.add(p)
+  }
+  const scan = S.stages.rooms
+  if (scan.at === null || scan.root !== cfg.board_root || S.now - scan.at >= ROOM_CHECK_MS) {
+    let names = []
+    try { names = (await $.fs.list(cfg.board_root)).map((x) => typeof x === 'string' ? x : x && x.name).filter((x) => typeof x === 'string') } catch (err) { /* paired rooms only */ }
+    scan.names = pickRooms(names, S.now)
+    scan.ids = new Map()
+    for (const room of scan.names) {
+      const ctx = await stageFile($, cfg.board_root + '/' + room + '/00-context.md')
+      const id = roomProjectId(ctx.text)
+      if (id) scan.ids.set(room, id)
+    }
+    scan.at = S.now
+    scan.root = cfg.board_root
+  }
+  const out = new Map()
+  for (const project of projects) {
+    const have = new Set()
+    for (const n of [project, cfg.project_rooms[project]]) if (n && await roomExists($, cfg.board_root, n)) have.add(n)
+    const pinned = boardRoom(project, cfg, (n) => have.has(n))
+    const names = new Set(pinned ? [pinned] : [])
+    for (const [room, id] of scan.ids) if (projectName(table, id) === project) names.add(room)
+    const cands = []
+    const prev = S.stages.byProject.get(project)
+    for (const room of names) {
+      const dir = cfg.board_root + '/' + room
+      const spec = await stageFile($, dir + '/01-spec.md')
+      const old = prev && prev.room === room ? prev : null
+      if (spec.error && old) { cands.push({ ...old, pinned: room === pinned, markMs: old.markMs || 0 }); continue }
+      if (spec.text === null) continue
+      const graph = parseStages(spec.text)
+      if (!graph) continue
+      const ctx = room === pinned ? await stageFile($, dir + '/00-context.md') : (S.stages.files.get(dir + '/00-context.md') || { text: null })
+      const prog = await stageFile($, dir + '/02-progress.md')
+      const outc = await stageFile($, dir + '/03-outcome.md')
+      if ((prog.error || outc.error) && old) { cands.push({ ...old, pinned: room === pinned, markMs: old.markMs || 0 }); continue }
+      cands.push({ room, pinned: room === pinned, markMs: graphMarkMs(spec.text) ?? spec.mtimeMs ?? 0,
+        title: roomTitle({ context: ctx.text || '', spec: spec.text }), nodes: graph.nodes, edges: graph.edges,
+        closed: roomClosed({ progress: prog.text || '', outcome: outc.text || '' }).closed })
+    }
+    const picked = currentRoom(cands)
+    if (picked) {
+      const chosen = cands.find((x) => x.room === picked.room)
+      const others = picked.others.map((r) => ({ room: r.room, done: r.nodes.filter((n) => n.status === 'done').length, total: r.nodes.length }))
+      out.set(project, { ...chosen, others })
+    }
+  }
+  S.stages.byProject = out
 }
 
 // The board a project shows: no board_root = «설정 없음» for all; else what was read (a project with no child row has
@@ -646,27 +939,84 @@ async function refreshCrontab($) {
 
 // r2 C: every live session's wake-ups under its bot — this session's from memory, the others' from their live files;
 // a session gone quiet (last_seen older than staleMs) took its wake-ups with it (they live in its process).
-function sessionJobs() {
-  const out = []
-  if (S.me.registryId && S.me.bot) for (const c of S.crons) out.push(jobFromSession(c, S.me.bot, S.me.registryId))
-  // 봇 F5: a session the registry calls ended (or failed) has no wake-ups left, however fresh its live file still is
-  // 10-24 (A): ended = the one end rule (tree.js overOf) — the registry, or the live file itself saying so
-  const byId = new Map()
-  for (const e of S.entries.values()) if (e && typeof e.id === 'string') byId.set(e.id, e)
-  for (const r of S.lives.values()) {
-    if (!r || r.id === S.me.registryId || !Array.isArray(r.crons) || !r.crons.length) continue
-    if (overOf(byId.get(r.id) || null, r)) continue
-    if (!Number.isFinite(r.last_seen) || S.now - r.last_seen > S.cfg.staleMs) continue
-    if (typeof r.bot !== 'string' || !r.bot) continue
-    for (const c of sessionCrons(r.crons)) out.push(jobFromSession(c, r.bot, r.id))
+// 11-09 프로젝트 그래프: `grades` (a Map, optional) gets jobId → project.js loopGrade of the wake-up's session row (exact ·
+// est · outside) — kept apart from the job itself, so the jobs and buildGroups' rows stay as they were.
+// 11-09 round 2: one path with the web board — the collection, the filters (봇 F5: a session the registry calls
+// ended or failed has no wake-ups left, however fresh its live file · 10-24 (A): ended = the one end rule, tree.js overOf ·
+// a stale live file took its wake-ups with it) and the grade all live in project.js sessionLoops, from arguments only.
+function sessionJobs(grades) {
+  const table = S.cfg && S.cfg.board ? S.cfg.board.projects : null
+  const me = { registryId: S.me.registryId, bot: S.me.bot, crons: S.crons }
+  const loops = sessionLoops([...S.entries.values()], [...S.lives.values()], { now: S.now, staleMs: S.cfg.staleMs, table, me })
+  if (grades) for (const l of loops) grades.set(jobId(l.job), { project: l.project, grade: l.grade })
+  return loops.map((l) => l.job)
+}
+
+// 11-09 /mh 칸 «이 세션 프로젝트 그래프» (봇 시안 설계 메모): this session's graph from the registry, the live files (this session's
+// own record included — liveMap), the boards read, and the session wake-ups (sessionLoops, as sessionJobs reads them) ·
+// names = the shown ones (session.project_display) for the order's last key.
+function graphNow() {
+  const cfg = S.cfg
+  const table = cfg && cfg.board ? cfg.board.projects : null
+  const entries = [...S.entries.values()]
+  const me = { registryId: S.me.registryId, bot: S.me.bot, crons: S.crons }
+  const loops = sessionLoops(entries, [...S.lives.values()], { now: S.now, staleMs: cfg.staleMs, table, me })
+  return sessionGraph(entries, liveMap(), S.boards.byProject, loops, S.me.registryId,
+    { nowMs: S.now, staleMs: cfg.staleMs, projectOf: (p) => projectLabel(table, p), attachOf, nameOf: shownProject })
+}
+
+// 11-13 그래프 3번 일 10: the pane's graph = the whole-project picture (fullgraph.js fullGraph) from the same reads as graphNow
+// plus the rooms' 01 stages (refreshStages → S.stages.byProject) — bots = the configured names (ui.bot_names + bots) with their
+// shown names, for the stage owners · listed = the project list's label rule, for a 막힘's «on» naming a project. graphNow
+// stays for the band's one line (graphBand) and the «newly blocked → open once» check (graphOpenCheck).
+function fullNow() {
+  const cfg = S.cfg
+  const table = cfg && cfg.board ? cfg.board.projects : null
+  const entries = [...S.entries.values()]
+  const me = { registryId: S.me.registryId, bot: S.me.bot, crons: S.crons }
+  const loops = sessionLoops(entries, [...S.lives.values()], { now: S.now, staleMs: cfg.staleMs, table, me })
+  const bots = (cfg.botNames || []).map((b) => ({ key: b, names: [...new Set([b, botShown(b)].filter(Boolean))] }))
+  const self = entries.find((e) => e && e.id === S.me.registryId) || null
+  const win = self && self.role === 'child' ? 'child' : 'main'
+  const boardsOf = (key) => (S.boards.byProject.get(key) || {}).stageBoards || []
+  const chosen = (key) => pickStageBoard(boardsOf(key), win, self)
+  const lives = liveMap()
+  const keyOf = (e) => projectKeyOf(e, (p) => projectLabel(table, p), attachOf)
+  const active = entries.filter((e) => e && e.role === 'child' && ['busy', 'waiting', 'idle', 'starting'].includes(stateOf(e, lives.get(e.id) || null, S.now, cfg.staleMs)))
+  const shortOf = (id) => {
+    const row = entries.find((e) => e && e.id === id)
+    if (!row) return null
+    const key = keyOf(row)
+    const count = active.filter((e) => keyOf(e) === key && e.type === row.type).length
+    return shortShown(row, strWidth, count)
   }
-  return out
+  return fullGraph({ rows: entries, lives, boards: S.boards.byProject, loops, stages: S.stages.byProject, selfId: S.me.registryId,
+    opts: { nowMs: S.now, staleMs: cfg.staleMs, projectOf: (p) => projectLabel(table, p), attachOf, nameOf: shownProject, botShown, bots, shortOf,
+      listed: (n) => projectLabel(table, n),
+      stagesOf: (key) => { const b = chosen(key); return b ? { nodes: b.stages } : null },
+      workOf: (key) => { const b = chosen(key); return b ? b.title : null },
+      stageOf: (id) => { const e = entries.find((row) => row && row.id === id); const key = e ? projectKeyOf(e, (p) => projectLabel(table, p), attachOf) : null; return key ? boardStageOf(boardsOf(key), id) : null } } })
+}
+
+// 시안 ⓓ (DRAW-SPEC 설계 메모 저절로 펼침, moved from the old 예약 line to the graph head): a session that came into the graph's
+// blocked set since the last board read opens the graph once · the first read is the baseline (newlyBlocked null) · a
+// person's fold stays until the next new one.
+function graphOpenCheck() {
+  try {
+    const ids = graphNow().blockedIds
+    if (newlyBlocked(S.graphPrev, ids).length) S.graphOpen = true
+    S.graphPrev = ids
+  } catch (err) {
+    /* next read */
+  }
 }
 
 function regroup() {
   // 10-20: no log-mtime «last run» for interval jobs any more (schedule.js nextRun — it was a guess drawn as a time)
-  const jobs = [...S.jobs.plist, ...S.jobs.cron, ...sessionJobs()]
+  const grades = new Map()
+  const jobs = [...S.jobs.plist, ...S.jobs.cron, ...sessionJobs(grades)]
   S.groups = buildGroups(jobs, S.jobs.list, S.cfg.cronGroups, S.cfg.botNames, S.now)
+  S.loopGrades = grades
 }
 
 async function refreshJobs($, level) {
@@ -689,7 +1039,8 @@ async function refreshJobs($, level) {
   await redraw($)
 }
 
-// ── the pane's place (41번 P3: the band splits 도구 ⋮ 기억 only while the pane is docked on the right) ──
+// ── the pane's place (41번 P3: the band splits 도구 ⋮ 기억 only while the pane is docked on the right · 10-25: no split any
+// more — docked = ▣ ◎ 도구, ❖ and ◷ left out, band.js bandLines) ──
 // The engine's own record says whether the pane is still up (closed by the person's mark or key, or never placed);
 // where it sits comes from the Pane render props. Polled with the sessions, so a close shows within 5 seconds.
 async function checkPane($) {
@@ -771,7 +1122,7 @@ function liveMap() {
   const m = new Map()
   for (const r of S.lives.values()) m.set(r.id, r)
   if (S.me.registryId) {
-    m.set(S.me.registryId, { id: S.me.registryId, session_uuid: S.me.uuid, self: true, activity: S.act.state, since: S.act.since, last_seen: S.now, model: S.act.model, effort: S.act.effort, usage: S.usage })
+    m.set(S.me.registryId, { id: S.me.registryId, session_uuid: S.me.uuid, self: true, activity: actState(), since: S.act.since, last_seen: S.now, model: S.act.model, effort: S.act.effort, usage: S.usage })
   }
   return m
 }
@@ -800,19 +1151,21 @@ function view() {
     live,
     // r3b 4안 cockpit-pill: the ▣ line as capsules (band.js systemPills), with the account in use and what is left of its 5h
     system: skinOf(S.skin).hint === 'cockpit-pill'
-      ? systemPills({ name: cfg.name, bot, model: S.act.model, effort: S.act.effort, state: S.act.state, acct: acctPill(), ...modelNext() })
-      : systemSegments({ name: cfg.name, bot, model: S.act.model, effort: S.act.effort, state: S.act.state, ...modelNext() }),
+      ? systemPills({ name: cfg.name, bot, model: S.act.model, effort: S.act.effort, state: actState(), acct: acctPill(), tc: S.tc, ...modelNext() })
+      : systemSegments({ name: cfg.name, bot, model: S.act.model, effort: S.act.effort, state: actState(), tc: S.tc, ...modelNext() }),
     cron: head,
+    graph: graphNow(), // 11-09 the session graph (band: its one line · graphOpenCheck)
+    full: fullNow(), // 11-13 그래프 3번: the pane's graph (head · rows · legend)
     // v3: «▶ 외 N묶음» opened (foldOpen) · this bot's last 예약 line folds its jobs open/shut when there are more than
     // OWN_SHOW (ownToggle = the same as «/mh <이 봇>»)
     // 10-20 ㉯: ui.cron_pin (default = the daily memory test) is always one of this bot's folded lines (jobs.js ownJobs)
     // 10-24 (B): S.jobOpen = the 예약 lines pressed open (their detail under them) · full = the list open whole (« ▾ 전부 접기»)
     cronPane: { head, ...ownJobs(mine, Boolean(own) && S.expanded === own, cfg.cronPin, S.jobOpen), open, others: S.cronAll ? S.groups.filter((g) => g !== mine && g !== open) : [],
       foldOpen: S.foldOpen, ownToggle: Boolean(mine) && mine.jobs.length > OWN_SHOW, full: Boolean(own) && S.expanded === own },
-    memory: memorySegments(S.memory, S.me.startedAt, knownMemory(cfg.memoryRules)),
-    memoryRows: memoryRows(S.memory, 3, knownMemory(cfg.memoryRules)),
+    // 10-25 (주인 16:29): the band's ◎ line carries each called system's last call time too (memory.js memorySegments `at`)
+    memory: memorySegments(S.memory, S.me.startedAt, knownMemory(cfg.memoryRules), true),
     tools: { kinds: toolKinds(S.calls), open: S.toolsOpen, style: skinOf(S.skin).tools },
-    fallback: { name: bot, state: S.act.state },
+    fallback: { name: bot, state: actState() },
     heads: threadHeads(),
     entries, // 10-19 I: the whole registry (ended rows too) for a project's «끝 N» of today
   }
@@ -925,13 +1278,21 @@ function bandOf(v, maxRows, cols) {
   const dock = S.pane.placed && S.pane.placement === 'dock'
   const tree = bandTreeSegments(v.family, v.live, S.now, S.cfg.staleMs, cols, v.fallback)
   const picker = S.mdl.open ? pickerRows({ pick: S.mdl.pick, base: S.mdl.base, act: S.act }, cols) : null
-  return bandLines({ dock, paneOpen: S.pane.placed, system: v.system, tree, tools: v.tools, memory: v.memory, cron: v.cron, memoryRows: v.memoryRows, picker }, maxRows, cols)
+  // 11-09 (시안 ⓕ): the band's last line = the session graph's one line (null = 0곳 = no line), not «◷ 예약 N개»
+  // 11-11: usage = this session's G7 totals (S.usage — the own pane row's numbers) for the band's 캐시 line (band.js toolRows)
+  const parts = { dock, paneOpen: S.pane.placed, system: v.system, tree, tools: v.tools, memory: v.memory, graph: graphBand(v.graph), picker, usage: S.usage }
+  // 10-25 (주인 16:29 «창을 나누는 게 어렵다면 스크롤»): never fewer rows than the band's least (band.js bandNeed — ◎ whole,
+  // ❖, 도구's one line, ◷); taller than the rows the engine gives, the engine scrolls it (AbovePrompt.scroll), ▣ ◎ on top
+  const rows = Number.isFinite(maxRows) ? Math.max(maxRows, bandNeed(parts, cols)) : maxRows
+  return bandLines(parts, rows, cols)
 }
 
 // The band's least rows now (band.js bandKeep): 4, more while a 도구 kind is folded open · 10-20: + the model picker's
-// 2 rows while it is open (2 from 70 cells up — narrower, its rows go before the band's lowest ones: bandLines)
+// 2 rows while it is open (2 from 70 cells up — narrower, its rows go before the band's lowest ones: bandLines) · 10-25:
+// + ◎'s rows past its first (S.memRows, from the band's last drawing — it wraps) · 11-11: + the 캐시 row while a 도구 kind is
+// folded open and there is a 캐시 line (S.usage — the same totals bandOf draws from, so the two leasts agree)
 function keepNow() {
-  return bandKeep(toolKinds(S.calls), S.toolsOpen) + (S.mdl.open ? 2 : 0)
+  return bandKeep(toolKinds(S.calls), S.toolsOpen, S.memRows, S.usage) + (S.mdl.open ? 2 : 0)
 }
 
 // maxRows = the rows the pane has (scroll.bodyRows); left out = all lines (the redraw signature).
@@ -966,7 +1327,7 @@ function paneOf(v, cols, maxRows) {
   // 10-18 (주인 17:58): project labels read through the configured list · a child row's «남은 시간 또는 끝난 이유»
   const projectOf = (p) => projectLabel(S.cfg.board.projects, p)
   const opts = { agentsOf: (e) => agentsOf(e, v.live), heads: v.heads, channels: S.cfg.slackChannels, projectOf, endCfg: S.cfg.board.childEnd,
-    style: S.cfg.treeStyle, isOpen: (id) => kidsOpen(id, v.family), subsOpen: (id) => S.subsOpen.has(id) }
+    style: S.cfg.treeStyle, isOpen: (id) => kidsOpen(id, v.family), subsOpen: (id) => S.subsOpen.has(id), tailOpen: (id) => S.tailOpen.has(id) }
   const tree = paneTree(mine, v.live, S.now, S.cfg.staleMs, cols, opts)
   const oHead = othersHead(others, S.othersOpen)
   const oRows = oHead && S.othersOpen ? paneTree(others, v.live, S.now, S.cfg.staleMs, cols, opts).rows : []
@@ -991,7 +1352,8 @@ function paneOf(v, cols, maxRows) {
   // rows (band.js allot 'rules': all or none, after this session's tree); the one over the legend comes first in the body
   // (rule-head) and is drawn under the title
   const body = paneLines({ back: S.back ? backHead(S.back.from) : null, treeHead: tree.header, treeRows: tree.rows, othersHead: oHead, othersRows: oRows, projHead: proj.head, projRows: proj.rows, team,
-    teamOpen: S.teamOpen.size > 0, cron: v.cronPane, lowerOpen: S.lowerOpen, cronOpen: S.cronOpen, lowerHead, teamWhole: true, rules: true, headRule: true }, cols, rest)
+    teamOpen: S.teamOpen.size > 0, cron: v.cronPane, lowerOpen: S.lowerOpen, cronOpen: S.cronOpen, lowerHead, teamWhole: true, rules: true, headRule: true,
+    graph: { g: v.full, open: S.graphOpen } }, cols, rest)
   // 11-08: the rule over the legend goes under the title and its «이게 뭔가» lines (they are the title's, not the legend's)
   const top = head.filter((l) => l.key === 'title' || /^about/.test(l.key)).length
   return body.length && body[0].key === 'rule-head' ? [...head.slice(0, top), body[0], ...head.slice(top), ...body.slice(1)] : [...head, ...body]
@@ -1006,7 +1368,8 @@ function projView(v) {
   const threads = boundThreads(threadSources(v.entries), S.bindings, S.cfg.slackChannels, projectOf) // ①b′
   const all = withThreadGroups(projectGroups(ordered, v.live, S.now, S.cfg.staleMs, projectOf, attachOf), threads)
   // 10-21: + the ended projects (not in the list · r2: and a 하위 row under it in the WHOLE registry — v.entries, not the drawn rows)
-  const shown = shownGroups(all, S.hidden, threads, S.cfg.board.projects, childProjects(v.entries, projectOf, attachOf))
+  // 10-27: + on the list, while no thread was bound to it after its last 하위 (project.js newestBound · endedProject)
+  const shown = shownGroups(all, S.hidden, threads, S.cfg.board.projects, childTimes(v.entries, projectOf, attachOf), newestBound(S.bindings, projectOf))
   return { groups: shown.groups, threads, hiddenN: shown.hidden, endedN: shown.ended }
 }
 
@@ -1073,8 +1436,12 @@ function openArgs(fullscreen) {
 // «/mh <arg>» and the press that stands for it change the same state (봇 ①):
 // 예약 = every bot's 예약 shown/hidden · 프로젝트 = project detail · <봇> = that bot's 예약 group folded open/shut.
 // r2: what asks for 예약 to be seen («/mh 예약» · «/mh <봇>» · a session row pressed) opens the pane's folded «◷ 예약» line too.
+// 11-09 (주인 14:53 «예약은 보지도 않음» · 봇 시안 ⓔ): «/mh 예약» = the 예약 block shown / hidden under the graph ·
+// «/mh 예약 타봇» = every bot's 예약 (what «/mh 예약» did before — the help line already read «/mh 예약 타봇») and shown.
 function applyArg(arg) {
   if (arg === '예약') {
+    S.cronOpen = !S.cronOpen
+  } else if (arg === '예약 타봇') {
     S.cronAll = !S.cronAll
     S.cronOpen = true
   } else if (arg === '프로젝트') {
@@ -1170,7 +1537,7 @@ function pickModel(a) {
 // Screen state of this session only: nothing written but the press count, nothing sent (봇 ①②) — save
 // r3a's TeamClaude account controls (teamPress → teamAction), the only presses that send anything.
 async function pressAction($, press) {
-  const a = actionOf(press) || subsPressOf(press) // R6: «서브 N ▸» · «서브» (tree.js — band.js left as it is)
+  const a = actionOf(press) || subsPressOf(press) || tailPressOf(press) // R6: «서브 N ▸» · «서브» · 11-17: a row's « +N» (tree.js — band.js left as it is)
   if (!a || !S.cfg) return
   try {
     // 10-20 패널 ✕: every press lets a project's ✕ waiting for its confirm go (TeamClaude's own words too) — its own 닫기
@@ -1233,8 +1600,12 @@ async function pressAction($, press) {
     else if (a.type === 'subs') {
       if (!S.subsOpen.delete(a.id)) S.subsOpen.add(a.id)
     }
+    else if (a.type === 'tail') {
+      if (!S.tailOpen.delete(a.id)) S.tailOpen.add(a.id)
+    }
     else if (a.type === 'lower') S.lowerOpen = !S.lowerOpen
-    else if (a.type === 'cron') S.cronOpen = !S.cronOpen
+    else if (a.type === 'cron') S.graphOpen = !S.graphOpen // 11-09: r / the head = the session graph folded / opened
+    else if (a.type === 'cronblk') S.cronOpen = false // the 예약 block's head = hide it (as «/mh 예약»)
     else if (a.type === 'about') S.aboutOpen = !S.aboutOpen
     // 10-24 (B): one 예약 line's detail open / shut — the whole-list fold (S.expanded) is not touched
     else if (a.type === 'job') {
@@ -1266,7 +1637,7 @@ async function projClosePress($, a, held) {
     const g = projView(view()).groups.find((x) => x.project === a.project) || null
     const plan = closePlan(g, S.me.registryId)
     if (!plan) return
-    if (plan.kind === 'none') return say($, `«${a.project}» 에 닫을 하위 세션이 없어요 · 본 세션은 닫지 않아요`)
+    if (plan.kind === 'none') return say($, `«${shownProject(a.project)}» 에 닫을 하위 세션이 없어요 · 본 세션은 닫지 않아요`)
     const voids = S.teamVoids
     const at = await $.clock.now()
     if (S.teamVoids !== voids) return // the pane closed while the time was read: no confirm is born after it
@@ -1281,7 +1652,7 @@ async function projClosePress($, a, held) {
   if (now - held.at > CONFIRM_MS || now < held.at) return say($, '확인 시간(10초)이 지났어요 — ✕ 를 다시 눌러 주세요')
   const order = { v: 1, kind: held.kind, project: held.project, ids: held.ids, at: now, by: S.me.registryId || null }
   await $.state.set(PANEL_ORDER_REF, order)
-  say($, held.kind === 'hide' ? `«${held.project}» 목록에서 내리는 중…` : `하위 세션 ${held.ids.length}개 닫는 중…`)
+  say($, held.kind === 'hide' ? `«${shownProject(held.project)}» 목록에서 내리는 중…` : `하위 세션 ${held.ids.length}개 닫는 중…`)
   // the session lane takes the order as this press goes on; the registry and the record are read again soon after —
   // and an order nobody took by then (verifier 10-20 F3: the session lane not loaded) is said, not left silent
   try { $.clock.after(1000, () => { orderTaken($, order.at) }) } catch (err) { /* the 5 s tick reads them */ }
@@ -1774,6 +2145,7 @@ export function register(on, options) {
     } catch (err) {
       try { $.ui.status(errText(err)) } catch (e2) { /* ignore */ }
     }
+    // public build: 도구 점검표 off (port/lib/public-defaults.tsv) — runToolcheck is not called
     return next(e)
   })
 
@@ -1781,6 +2153,7 @@ export function register(on, options) {
   on('session.start', { isInteractive: false }, async ($, e, next) => {
     if (!(await optedIn($))) return next(e)
     await seedMeter($)
+    // public build: 도구 점검표 off (port/lib/public-defaults.tsv) — runToolcheck is not called
     return next(e)
   })
 
@@ -1826,6 +2199,9 @@ export function register(on, options) {
   on('turn.step', async function* ($, e, next) {
     if (!(await optedIn($))) return yield* next(e)
     let pass = e
+    if (e.agentId) {
+      try { noteActive(S.agents, e.agentId, await $.clock.now()) } catch (err) { /* observe only */ } // 10-24: working again
+    }
     if (!e.agentId) {
       const was = modelSig()
       const model = typeof e.model === 'string' && e.model ? e.model : null
@@ -1859,7 +2235,7 @@ export function register(on, options) {
   // they answer, then ✓/✕ with the time; memory calls are counted per system and tier; AskUserQuestion from the main
   // loop marks the session «대기» while the person is asked. Subagents' calls count too (this session's work).
   // Matcher = the tools memory systems and questions come through (skills, MCP servers, Bash CLIs, AskUserQuestion).
-  on('tool.call', { tool: /^(Skill|AskUserQuestion|Bash|mcp__)/ }, async ($, e, next) => {
+  on('tool.call', { tool: /^(Skill|AskUserQuestion|Bash|Monitor|mcp__)/ }, async ($, e, next) => { // Monitor: 10-24 reap (agents.js noteCall)
     if (!(await optedIn($))) return next(e)
     const sig = sigOf(e.tool, e)
     const label = S.cfg ? matchMemory(sig, S.cfg.memoryRules) : null
@@ -1878,8 +2254,14 @@ export function register(on, options) {
       }
     }
     let out
+    let threw = false
     try {
       out = await next(e)
+    } catch (err) {
+      // 10-24: a memory call that threw is counted (✕) below like one that answered isError, then the throw goes on as it
+      // came — the .catch under this hook replays it (next.called: what this next settled to, nothing beneath runs again)
+      threw = true
+      throw err
     } finally {
       if (asks) {
         try { await setActivity($, 'busy') } catch (err) { /* observe only */ }
@@ -1887,12 +2269,20 @@ export function register(on, options) {
       if (call) {
         try { endCall(S.calls, token, await $.clock.now(), callOk(out)) } catch (err) { /* observe only */ }
       }
-    }
-    if (label) {
-      try {
-        countMemory(S.memory, label, tierOf(sig, label, S.cfg.memoryRules), await $.clock.now(), callOk(out), subLoop(e)) // R7a: 서브 몫
-      } catch (err) {
-        /* observe only */
+      // 10-24 끝난 서브 닫기: a subagent's call = working; its Bash = what it left in the background (agents.js noteCall)
+      if (e.agentId) {
+        try { noteCall(S.agents, e.agentId, e, out, await $.clock.now()) } catch (err) { /* observe only */ }
+      }
+      if (label) {
+        try {
+          // 10-24: ✓ / ✕ / ⊘ (refused) counted apart · R7a: 서브 몫
+          countMemory(S.memory, label, tierOf(sig, label, S.cfg.memoryRules), await $.clock.now(), memoryOutcome(out, threw), subLoop(e))
+        } catch (err) {
+          /* observe only */
+        }
+      }
+      if (threw && (call || label)) {
+        try { await redraw($) } catch (err) { /* observe only */ }
       }
     }
     if (call || label) {
@@ -2038,6 +2428,9 @@ export function register(on, options) {
     // the window narrowed a docked pane into an inline one with the host's default height: ask once per window size
     // for one that gives the band its 4 lines back (band.js reaskRows)
     // v3 (봇 ③): the band's least rows grow while a 도구 kind is folded open — asked again once per size and need
+    // 10-25: ◎ wraps (band.js memoryLines) — its rows now count in the band's least (keepNow · bandKeep)
+    const v = view()
+    S.memRows = Math.max(1, memoryLines(v.memory, cols).length)
     const keep = keepNow()
     const rows = reaskRows(S.pane, S.paneRows, left, keep)
     const size = e.viewport ? e.viewport.columns + 'x' + e.viewport.rows + '/' + keep : null
@@ -2045,7 +2438,14 @@ export function register(on, options) {
       S.reasked = size
       try { $.clock.after(0, () => { reaskPane($, rows) }) } catch (err) { /* the next draw asks */ }
     }
-    const lines = bandOf(view(), left, cols)
+    const lines = bandOf(v, left, cols)
+    // 10-25: taller than its rows = the engine scrolls it; the hint line names the keys then (hintPlan `over`) — redrawn
+    // when that flips (the hint is another component's drawing)
+    const over = Number.isFinite(left) && lines.length > left
+    if (over !== S.bandOver) {
+      S.bandOver = over
+      try { $.clock.after(0, () => Promise.resolve().then(() => $.ui.invalidate('ui.render')).catch(() => {})) } catch (err) { /* the next draw shows it */ }
+    }
     const mine = Box({ key: 'mh-band', flexDirection: 'column', backgroundColor: PANE_BG, children: lines.map((segs, i) => row('mh-band-' + i, segs)) })
     return Box({ flexDirection: 'column', children: theirs ? [theirs, mine] : [mine] })
   })
@@ -2057,8 +2457,8 @@ export function register(on, options) {
     if (!(await optedIn($))) return next(e)
     const p = e.props || {}
     if (!S.cfg || typeof p.hint !== 'string') return next(e)
-    const pills = skinOf(S.skin).hint === 'cockpit-pill' ? { look: LOOK[S.act.state] || LOOK.idle } : null
-    const plan = hintPlan(p, e.viewport && e.viewport.columns, S.pane.placed, pills)
+    const pills = skinOf(S.skin).hint === 'cockpit-pill' ? { look: LOOK[actState()] || LOOK.idle } : null
+    const plan = hintPlan(p, e.viewport && e.viewport.columns, S.pane.placed, pills, S.bandOver)
     return next(plan ? { ...e, props: { ...p, ...plan } } : e)
   })
 

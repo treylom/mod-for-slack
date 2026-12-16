@@ -1,7 +1,8 @@
 // Native gate only. Node launch/config code must never enter the mod import graph.
 import { normalizeEvent, mergeClassicResult, registrationIds } from './bridge.js';
 import { PROMPT_RUNNER_TIMEOUT_MS, toolRunnerTimeoutMs } from './budget.js';
-// Same two lines in the four lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
+// Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
+// A reload after /clear runs register() again and the pin starts over under the new id: then mh-optin's admission of this very process ('mh-optin'.'admitted' = launch id, 내부 작업 기록) stands in for the id match.
 let optInAnchor
 async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
 let laneRegistered = false;
@@ -22,6 +23,16 @@ export function wantsApiMessages(config) {
   const h = config?.hooks || {};
   return (h.entries || []).some(x => x && x.nativePolicy === 'pinned-legacy' &&
     h.policyOptions?.[typeof x.optionsKey === 'string' ? x.optionsKey : x.nativePolicy]?.transcriptFromMessages === true);
+}
+// The whole conversation goes to the tool-call runner only for a policy that reads it there: directives-intake (PreToolUse
+// reads event.messages) and a pinned-legacy entry that builds a transcript. Every other policy ignores it, and on a
+// near-full context the gate ran 1.2-13.7 s per call (n=9, 11-08) against 0.1-2.3 s (n=17, 11-06) while calls reached the
+// detector with no permit — fetching and piping it is the only per-call cost here that grows with the conversation
+// (내부 작업 기록). A new policy that needs the messages must be added here.
+export function wantsToolMessages(config) {
+  const h = config?.hooks || {};
+  return (h.entries || []).some(x => x && x.enabled !== false && x.event === 'PreToolUse' && (x.nativePolicy === 'directives-intake' ||
+    (x.nativePolicy === 'pinned-legacy' && h.policyOptions?.[typeof x.optionsKey === 'string' ? x.optionsKey : x.nativePolicy]?.transcriptFromMessages === true)));
 }
 export function slimApiMessages(list) {
   return (Array.isArray(list) ? list : []).map(m => ({role:m.role, content:(Array.isArray(m.content) ? m.content : []).map(b =>
@@ -157,9 +168,10 @@ export function register(on, options) {
   // to actual startup identity. /clear changes UUID, not this process anchor.
   on('session.start', {cwd: /^\//}, async ($, e, next) => {
     if (!(await optedIn($))) return next(e);
+    // optedIn above already holds the launch identity: the id matched, or (a reload after /clear) mh-optin
+    // admitted this process for that launch id. Re-asking `actual === expected` here denied every tool call then.
     const expected = await $.env.get('MODS_HARNESS_SESSION_ID');
-    const actual = await $.session.id();
-    boundLaunch = expected && actual === expected ? expected : '';
+    boundLaunch = expected || '';
     return next(e);
   }).catch(($, e, next) => { boundLaunch = ''; return next(e); });
 
@@ -176,7 +188,7 @@ export function register(on, options) {
     const config = JSON.parse(await $.fs.read(configPath, 'text'));
     const ids = registrationIds(config.hooks, {nativeOnly:true, supportedEvents:supportedEvents()});
     const event = normalizeEvent('PreToolUse', e, {sessionId:sid, cwd:await $.session.cwd()});
-    if (config.hooks.entries.some(x => x.nativePolicy)) event.messages = await $.session.messages();
+    if (wantsToolMessages(config)) event.messages = await $.session.messages();
     if (wantsApiMessages(config)) event.apiMessages = slimApiMessages(await $.session.messages({as:'api'}));
     const runnerTimeoutMs = toolRunnerTimeoutMs(config.hooks, event);
     const raw = await $.process.run([config.paths.pythonExecutable, config.paths.hookRunner,

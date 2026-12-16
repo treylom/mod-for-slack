@@ -1,7 +1,7 @@
 // Memory lane, pure helpers for Kumiho (the cloud memory MCP) — no $.
 // 주인 10-24 14:17 = 공식 꼴로 다시 열기: the bot writes one short line itself when a decision is settled,
 // and the «call it less» lines are rewritten. Official pattern (server instructions · reflect/engage tool text · the
-// kumiho-plugins SKILL, saved 10-19 in agent-bot/out/kumiho-official-pattern-1019/raw):
+// kumiho-plugins SKILL, saved 10-19 in 내부 작업 폴더):
 //   engage once when earlier context could matter — near the start of work, a new task, a reference back — and skip it
 //   when the visible conversation already answers · reflect as soon as a decision / preference / fact / correction is
 //   settled, never on routine turns · brief typed captures in your own words, an absolute date in the title, an existing
@@ -98,12 +98,139 @@ function cardHit(t) {
   return false
 }
 
+// ── 11-17 긴급: shapes the table let through (봇 r2 판정서 범위 밖 1순위 · 봇-565289-5 · 독립 검증 2바퀴) ────────
+// 한국어 암호 · client_secret / aws_secret_access_key / any «…secret… name» · URL-encoded credentials · CLI password flags ·
+// 한국어 토큰 / API 키. The table above stays as it was (this only adds — never weaker than before).
+// How: a secret LABEL (password words · key/token words · an identifier ending in a secret word) opens a window of the next
+// 48 characters, and every ASCII word in that window is asked «does this look like a secret value?» — so particles, words in
+// between, arrows, quotes, brackets and a value on the next line are all read. A label alone is not a secret: «토큰 2배
+// 규칙» · «암호는 1Password 금고에 둠» · «토큰은 claude-sonnet-4-5-20250929 기준» pass.
+// A value looks secret when it is 8+ characters, not a known harmless shape (URL · model id · size · algorithm or encoding
+// name · ledger row id · short commit · path · file name · date-time), not code or a variable ($X · os.environ[…]), and
+// has an unbroken letter+digit run of 8+, or three of lower / upper / digit / sign (sign = other than - _ . /), or the
+// XXXX-XXXX-XXXX key shape. Password labels also read a quoted phrase («Fake word 9»).
+const PW_LABEL = '비밀\\s*번호|패스워드|비번|암호(?!화)|(?<![A-Za-z])(?:password|passwd|passphrase|pwd|pw)(?![A-Za-z])'
+const KEY_LABEL = '토큰|시크릿|비밀\\s*키|암호화\\s*키|(?:api|에이피아이)\\s*키|액세스\\s*키|인증\\s*키|접속\\s*키|앱\\s*키|개인\\s*키|비공개\\s*키|' +
+  '(?:openai|anthropic|claude|gemini|제미나이|구글|google|aws|slack|슬랙|github|깃허브|notion|노션|discord|디스코드|stripe|firebase|supabase|vercel|cloudflare|텔레그램|telegram)\\s*(?:api\\s*)?(?:키|key|토큰|token)|' +
+  '(?<![A-Za-z])(?:secret|api|access|private)\\s+key(?![A-Za-z])|(?<![A-Za-z_])tokens?(?![A-Za-z])'
+// an identifier that ends in a secret word: client_secret · AWS_SECRET_ACCESS_KEY · SecretAccessKey · db-password · refresh_token
+// («max_tokens» · «password_policy» are not: the word must end the name, optionally + _id / _key / _value)
+const SECRET_WORD = '(?:secret(?:[_.-]?access)?(?:[_.-]?key)?|passw(?:or)?d|pwd|api[_.-]?key|access[_.-]?key|private[_.-]?key|(?:access|refresh|session|auth|bearer|oauth|id|bot|api)[_.-]?token|credentials?)'
+// the part before the word: up to 24 letters/digits glued on («clientsecret» · «dbpassword») — bounded, so a long run of
+// name characters costs linear time (an unbounded lazy prefix took 5 s on 20,000 characters); after _ . - the word itself
+// starts the match («client_secret» · «AWS_SECRET_ACCESS_KEY»)
+const NAME_LABEL = `(?<![A-Za-z0-9])[A-Za-z0-9]{0,24}?${SECRET_WORD}(?:[_.-]?(?:id|key|value))?(?![A-Za-z0-9_])`
+const LABELS = [['password_label', new RegExp(PW_LABEL, 'gi')], ['key_label', new RegExp(KEY_LABEL, 'gi')], ['secret_name', new RegExp(NAME_LABEL, 'gi')]]
+const WINDOW = 48
+const BENIGN = [
+  /^[a-z][a-z0-9+.-]*:\/\//i,                                                     // a URL (credentials in it = url_credential)
+  /^(?:claude|gpt|gemini|o\d|llama|qwen|mistral|sonnet|opus|haiku|grok|deepseek)[\w.:-]*$/i,   // a model id
+  /^\d+x\d+$/i,                                                                   // a size
+  /^(?:sha\d|md5|aes|rsa|ecdsa|ed25519|pbkdf|bcrypt|scrypt|argon|base\d|utf|yuv|h26\d|ipv\d|x86|arm64|tls|ssl|1password)/i,
+  /^L-[A-Z]+-[\w-]+$/,                                                            // a ledger row id
+  /^[0-9a-f]{7,12}$/,                                                             // a short commit
+  /^(?:[~.]{0,2}\/|[\w.-]*\/)[\w./-]*\.[A-Za-z]{1,5}$/, /^[\w.-]+\.(?:md|txt|json|jsonl|ya?ml|js|mjs|cjs|ts|py|sh|toml|env|log|csv|tsv|html)$/i,
+  /^\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d.*)?$/,                                        // a date / date-time
+]
+const EDGE_HEAD = /^[=:：→>|(\[{"'`«“‘「『<\\*–—-]+/
+const EDGE_TAIL = /[)\]}"'`»”’」』>.,;:!?\\]+$/
+function secretLike(raw, minRun = 8) {
+  const p = String(raw || '').replace(EDGE_HEAD, '').replace(EDGE_TAIL, '')
+  if (p.length < 8 || p.startsWith('$') || /[(\[{<]/.test(p) || BENIGN.some(re => re.test(p))) return false
+  if (p.split(/[^A-Za-z0-9]+/).some(r => r.length >= minRun && /[A-Za-z]/.test(r) && /\d/.test(r))) return true
+  if ([/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9\-_./]/].filter(re => re.test(p)).length >= 3) return true
+  const g = p.split('-')
+  return g.length >= 3 && g.every(x => /^[A-Z0-9]{4,6}$/.test(x) && /\d/.test(x))
+}
+const QUOTED = /(["'`«“‘「『])([^"'`»”’」』\n]{8,64})(?:["'`»”’」』])/g
+function windowHit(win, pw, minRun) {
+  for (const m of win.matchAll(/[\x21-\x7e]+/g)) for (const piece of m[0].split(',')) if (secretLike(piece, minRun)) return true
+  if (pw) for (const m of win.matchAll(QUOTED)) if ([/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9\s\-_./]/].filter(re => re.test(m[2])).length >= 3) return true
+  return false
+}
+// The window ends at the next item: «·» / «•», a sentence end, a line break — except a value on the very next line after a
+// label that ends its own line («client_secret: |» + «  value»). (실데이터 재생: «토큰 측정 … · <다른 항목 이름>» 헛 막힘)
+function windowAt(t, end) {
+  const w = t.slice(end, end + WINDOW)
+  const lead = /^(?:[^\S\n]|[:=|>-])*\n/.exec(w)
+  const from = lead ? lead[0].length : 0
+  return w.slice(0, from) + w.slice(from).split(/[·•\n]|[.。!?](?:\s|$)/)[0]
+}
+// a key / token word is weaker than a password word or a secret name: its letter+digit run must be 10+, not 8+
+function labelHit(t) {
+  for (const [code, re] of LABELS) for (const m of t.matchAll(re)) if (windowHit(windowAt(t, m.index + m[0].length), code === 'password_label', code === 'key_label' ? 10 : 8)) return code
+  return ''
+}
+// command-line passwords: mysql-family glued -p (a spaced -p asks for it · -P is the port) · sshpass -p · zip/unzip -P ·
+// 7z -p (glued) · openssl pass:… · a --…secret/password/token… flag. A $VARIABLE is not a value.
+const CLI = [
+  ['cli_p', /\b(?:mysql\w*|MYSQL\w*|mariadb|MARIADB)\b[^\n]*?\s-p(?:(["'])(.+?)\1|(?![$\s])(\S{4,}))/g],
+  ['cli_p', /\bsshpass\b[^\n]*?\s-p\s*(?:(["'])(.+?)\1|(?![$\s])(\S{4,}))/g],
+  ['cli_p', /\b(?:zip|unzip)\b[^\n]*?\s-P\s*(?:(["'])(.+?)\1|(?![$\s-])(\S{4,}))/g],
+  ['cli_p', /\b7za?\b[^\n]*?\s-p(?:(["'])(.+?)\1|(?![$\s])(\S{4,}))/g],
+  ['cli_p', /(?<![\w-])pass:(?![$\s])(\S{4,})/g],
+  ['cli_flag', /(?<![\w-])--[a-z0-9-]*(?:secret|password|passwd|token|api-?key|access-?key)(?:=|\s+)["'`]?(?![$<{])([A-Za-z0-9._~+/=!@#$%^&*:-]{6,})/gi],
+  ['basic_auth', /\bBasic\s+(?=[A-Za-z0-9+/]*[A-Z])(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{12,}={0,2}/g],
+]
+function shapedHit(t) {
+  for (const [code, re] of CLI) { re.lastIndex = 0; if (re.test(t)) return code }
+  return labelHit(t)
+}
+// The text and its decodings, up to six rounds: URL %XX (%253A → %3A → :), HTML numeric entities (&#64;), backslash-u
+// escapes — a broken escape never throws, only valid runs are decoded. Plus a «skeleton» of each: invisible characters
+// (Default_Ignorable: zero-width · soft hyphen · fillers · tag block) taken out and Cyrillic / Greek look-alikes read as Latin.
+// → [text, …] (NFKC each, duplicates dropped).
+const BSL = String.fromCharCode(92)
+const U_ESC = new RegExp(BSL + BSL + 'u([0-9a-fA-F]{4})', 'g')
+function decodeRun(m) {
+  try { return decodeURIComponent(m) } catch (err) { return m.replace(/%([0-9A-Fa-f]{2})/g, (_, h) => (parseInt(h, 16) < 0x80 ? String.fromCharCode(parseInt(h, 16)) : '%' + h)) }
+}
+function decodeOnce(s) {
+  return s.replace(/(?:%[0-9A-Fa-f]{2})+/g, decodeRun)
+    .replace(/&#(\d{1,6});/g, (m, d) => (Number(d) < 0x110000 ? String.fromCodePoint(Number(d)) : m))
+    .replace(/&#x([0-9a-fA-F]{1,6});/g, (m, h) => (parseInt(h, 16) < 0x110000 ? String.fromCodePoint(parseInt(h, 16)) : m))
+    .replace(U_ESC, (_, h) => String.fromCharCode(parseInt(h, 16))).normalize('NFKC')
+}
+const LOOK = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'ӏ': 'l',
+  'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X',
+  'α': 'a', 'ε': 'e', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'ν': 'v', 'Α': 'A', 'Ε': 'E', 'Ο': 'O', 'Ρ': 'P', 'Τ': 'T' }
+const LOOK_RE = new RegExp('[' + Object.keys(LOOK).join('') + ']', 'g')
+function skeleton(s) { return s.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(LOOK_RE, c => LOOK[c]) }
+export function decodings(t) {
+  const out = [t]
+  let cur = t
+  for (let i = 0; i < 6; i++) {
+    const next = decodeOnce(cur)
+    if (next === cur) break
+    out.push(next); cur = next
+  }
+  for (const s of [...out]) { const k = skeleton(s); if (!out.includes(k)) out.push(k) }
+  return out
+}
+
+function secretOne(t) {
+  if (redact(t) !== t) return 'secret'
+  for (const [code, re] of EXTRA_SECRET) if (re.test(t)) return 'secret:' + code
+  const s = shapedHit(t)
+  return s ? 'secret:' + s : ''
+}
 // The secret table alone — also what an id field (session_id · source_krefs · revises) is held to (재검 F3).
+// A hit found only after decoding carries «@decoded».
 export function secretVerdict(text) {
   const t = String(text == null ? '' : text).normalize('NFKC')
   if (!t) return ''
-  if (redact(t) !== t) return 'secret'
-  for (const [code, re] of EXTRA_SECRET) if (re.test(t)) return 'secret:' + code
+  const all = decodings(t)
+  for (let i = 0; i < all.length; i++) { const v = secretOne(all[i]); if (v) return i ? v + '@decoded' : v }
+  return ''
+}
+function restOne(t, terms) {
+  // the number checks read the text with its dates taken out — «계좌 정리 2026-10-24» is a date, not an account (재검 F4)
+  const nd = t.replace(ANY_DATE_G, ' ')
+  for (const [code, re] of PII) if (re.test(nd)) return 'personal:' + code
+  if (cardHit(nd)) return 'personal:card'
+  if (isTurnDump(t) || /\[(?:답변|사용자)\]/.test(t) || /^(?:Human|User|Assistant):/m.test(t)) return 'transcript'
+  const low = t.toLowerCase()
+  for (const w of terms) if (low.includes(w.toLowerCase())) return 'blocked-term'
   return ''
 }
 // → '' (clean) or a reason code. Not the text itself — the code goes to the log and the refusal.
@@ -112,13 +239,8 @@ export function textVerdict(text, terms = []) {
   if (!t) return ''
   const sv = secretVerdict(t)
   if (sv) return sv
-  // the number checks read the text with its dates taken out — «계좌 정리 2026-10-24» is a date, not an account (재검 F4)
-  const nd = t.replace(ANY_DATE_G, ' ')
-  for (const [code, re] of PII) if (re.test(nd)) return 'personal:' + code
-  if (cardHit(nd)) return 'personal:card'
-  if (isTurnDump(t) || /\[(?:답변|사용자)\]/.test(t) || /^(?:Human|User|Assistant):/m.test(t)) return 'transcript'
-  const low = t.toLowerCase()
-  for (const w of terms) if (low.includes(w.toLowerCase())) return 'blocked-term'
+  const all = decodings(t)
+  for (let i = 0; i < all.length; i++) { const v = restOne(all[i], terms); if (v) return i ? v + '@decoded' : v }
   return ''
 }
 
@@ -207,8 +329,13 @@ export function reflectVerdict(args, k, terms = [], usedToday = 0) {
   for (const [isId, text] of leaves({ ...a, captures: caps }, [], [])) {
     // an id's own hex run (a kref's item hash) is what ids are made of — taken out; a token shape (xoxb-, sk-, ghp_ …) stays
     const v = isId ? secretVerdict(String(text).replace(/[0-9a-f]{16,}/gi, '')) : textVerdict(text, terms)
-    if (v) return bad(v, v.startsWith('personal') ? '사람의 연락처·주민번호·카드·계좌는 남기지 않습니다 — 빼고 다시' : v === 'transcript' ? '대화 원문은 남기지 않습니다 — 자기 말로 한 줄' : v === 'blocked-term' ? '설정의 막는 낱말이 들어 있습니다 — 빼고 다시' : '비밀·토큰·키 모양 글이 있습니다 — 빼고 다시(같은 글로 재시도 ❌)')
+    if (v) return bad(v, v.startsWith('personal') ? '사람의 연락처·주민번호·카드·계좌는 남기지 않습니다 — 빼고 다시' : v.startsWith('transcript') ? '대화 원문은 남기지 않습니다 — 자기 말로 한 줄' : v.startsWith('blocked-term') ? '설정의 막는 낱말이 들어 있습니다 — 빼고 다시' : '비밀·토큰·키 모양 글이 있습니다 — 빼고 다시(같은 글로 재시도 ❌)')
   }
+  // 11-17 2바퀴: a label in one field and its value in the next (title «…토큰 교체 …» + content «새 값 …») — every non-id string
+  // joined, the secret table only
+  const joined = leaves({ ...a, captures: caps }, [], []).filter(([isId]) => !isId).map(([, t]) => String(t)).join(' ')
+  const jv = secretVerdict(joined)
+  if (jv) return bad(jv, '비밀·토큰·키 모양 글이 있습니다(이름과 값이 다른 칸에 나뉘어 있어도) — 빼고 다시(같은 글로 재시도 ❌)')
   return { code: '', why: '', captures: caps.length }
 }
 export function refusal(code, fix) { return `구미호 쓰기 거절(${code}): ${fix}. 규칙 = 결정·선호·사실·교정이 정해진 순간 한 줄 · 제목에 날짜 · 자기 말로 · 비밀·토큰·고객사 사람 이름·연락처 ❌.` }

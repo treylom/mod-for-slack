@@ -29,6 +29,9 @@ mk_tools() { # mk_tools <dir> [tool…] — tools: claude node22 node18 python3 
   for s in $SYS; do ln -s "$(command -v "$s")" "$d/$s"; done
   fake "$d/uname" '#!/bin/sh
 echo Darwin'
+  # mac: install.sh asks xcode-select -p for the command line tools (12-10) — present unless the scenario says no-clt
+  fake "$d/xcode-select" '#!/bin/sh
+[ "$1" = -p ] && echo /Library/Developer/CommandLineTools; exit 0'
   for s in "$@"; do
     case "$s" in
       claude) fake "$d/claude" '#!/bin/sh
@@ -44,6 +47,8 @@ exit 0' ;;
 echo Linux' ;;
       uname-mingw) fake "$d/uname" '#!/bin/sh
 echo MINGW64_NT-10.0' ;;
+      no-clt) fake "$d/xcode-select" '#!/bin/sh
+exit 2' ;;
     esac
   done
 }
@@ -62,6 +67,12 @@ run_root "$T/pub" "$T/t1" --no-launch
 [ $RC -eq 0 ] && printf '%s' "$OUT" | grep -q '바탕 점검 통과' && [ ! -f "$CLAUDE_LOG" ] && [ -z "$(ls -A "$HOME_T")" ] \
   && ok "① all present: --no-launch rc 0 · «바탕 점검 통과» · claude not started · HOME untouched" || { no "① rc=$RC"; printf '%s\n' "$OUT" | tail -8; }
 printf '%s' "$OUT" | grep -q 'claude   .*2.1.309' && printf '%s' "$OUT" | grep -q 'node     .* 22' && ok "①b the report names claude version 2.1.309 · node 22" || no "①b report lines"
+# ①c mac without the command line tools: the public installer does not check them (the 12-10 Xcode stop pointed at a
+# kit page that is not public yet — left out of the public build 12-13) → no «xcode-select --install» line · same rc as ①
+mk_tools "$T/t1c" $ALL no-clt
+run_root "$T/pub" "$T/t1c"
+[ $RC -eq 0 ] && ! printf '%s' "$OUT" | grep -q 'xcode-select --install' \
+  && ok "①c mac without command line tools → no Xcode stop (public behavior) · rc 0" || { no "①c rc=$RC"; printf '%s\n' "$OUT" | tail -6; }
 # ② each missing piece (mac wording first = this host) → rc 3 · its own line · no other piece's line
 miss_case() { # miss_case <label> <tools…> -- <want regex> <must-not regex> [uname-linux]
   local label="$1"; shift

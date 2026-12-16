@@ -60,5 +60,13 @@ fresh
 c="$(FAKE_GH_STARRED=1 bash "$S" check "$R" other/repo)"
 if [ "$c" = starred ]; then ok "⑤ 이미 별: check=starred(안 물음)"; else no "⑤ 이미 별 ($c)"; fi
 
+# ⑥ plan.py --star-repo — 묻는 저장소 이름은 받아 온 사본의 github 원격에서 읽음(공개 트리에 주인 계정 글자 0 · 12-13)
+P="$(cd "$(dirname "$S")" && pwd)/plan.py"
+G1="$T/clone-gh"; mkdir -p "$G1"; git -C "$G1" init -q; git -C "$G1" remote add origin "https://github.com/someone/some-repo.git"
+G2="$T/clone-none"; mkdir -p "$G2"; git -C "$G2" init -q
+r1="$(python3 -I "$P" --star-repo --repo "$G1")"; r2="$(python3 -I "$P" --star-repo --repo "$G2")"; r2rc=$?
+if [ "$r1" = someone/some-repo ] && [ -z "$r2" ] && [ "$r2rc" = 0 ]; then ok "⑥ --star-repo: github 원격 → someone/some-repo · 원격 없음 → 빈 줄(rc 0 · 묻지 않음)"
+else no "⑥ --star-repo ($r1 | $r2 rc $r2rc)"; fi
+
 echo "결과: $pass 통과 · $fail 실패"
 [ "$fail" = 0 ]

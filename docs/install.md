@@ -137,7 +137,7 @@ bash install.sh
 - **봇이 켜졌는데 답이 없음** → 봇 창이 위 «첫 확인»의 확인 화면에서 기다리고 있을 수 있습니다. 로그인 방식도 확인하세요(위 «준비물»의 «Claude Code 로그인»).
 - **도구 호출이 가끔 «hook-timeout-or-interrupt» 로 막힘** → 컴퓨터가 아주 바쁠 때 생깁니다. 다시 시도하면 됩니다.
 - **하위 창이 안 열림** → 봇 화면에 «spawn_child refused: …» 로 이유가 나옵니다. 디스크 여유가 모자라면 열지 않습니다.
-- **봇을 껐다 켠 뒤 예전 스레드에서 «already working … close_child» 로 거절** → 그 스레드에서 봇에게 «list_children 보고 꺼진 하위를 close_child 해 줘»라고 하면 새로 열립니다(가만 둬도 60분 뒤 저절로 닫힙니다).
+- **봇을 껐다 켠 뒤 예전 스레드에서 «already working … close_child» 로 거절** → 그 스레드에서 봇에게 «list_children(하위 세션 목록 보기) 보고 꺼진 하위를 close_child(하위 세션 닫기) 해 줘»라고 하면 새로 열립니다(가만 둬도 60분 뒤 저절로 닫힙니다).
 - **현황판이 «켜지지 않았습니다»** → `~/.slackmod/web-board/server.log` 의 마지막 줄을 봅니다. «거절: 열쇠 파일 권한이 넓음» 이면 `chmod 600 ~/.slackmod/web-board/web.key`. 포트가 이미 쓰이고 있으면 `slackmod board start --port 8800`.
 
 그 밖의 경우(도구 호출이 모두 «확인 값이 안 맞음» 으로 막힐 때 등)는 묶음 안 안내 [«안 되는 때»](../slackmod/README.md#안-되는-때)에 있습니다.

@@ -126,6 +126,13 @@ export function threadDutyOf(r) { return r && r.handoff && typeof r.handoff === 
 // clock is the caller's thread record — a sweep here would close them on the transcript alone and post the line twice), plus
 // the handed-off rows it placed under a lead
 export function sweepsRow(r, meId) { return live(r) && typeof meId === 'string' && meId !== '' && threadDutyOf(r) === meId }
+// merge 12-02 (2-F B ⓒ + 11-01 heir): the live rows `meId` sweeps = sweepsRow, plus an ended 하위's live 손주 (ownerId = ownerOf
+// names `meId` while the row's parent_id is the ended one) — but never a placed handed-off row: its clock stays with the caller
+// that placed it (threadDutyOf), so a lead that ended does not hand it to the lead's parent as well (one sweeper per row)
+export function sweepTarget(r, meId, ownerId) {
+  if (sweepsRow(r, meId)) return true
+  return live(r) && typeof meId === 'string' && meId !== '' && ownerId === meId && ownerId !== r.parent_id && threadDutyOf(r) === r.parent_id
+}
 
 // the one line the lead gets (as its parent's message) and the caller's reply line
 export function placedLeadLine(callerId, child, project, channel, ts) {

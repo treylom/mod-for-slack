@@ -227,7 +227,9 @@ export function channelMessages(text) {
     const users = (m[1].match(/(^|\s)user="/g) || []).length + Math.max(0, ids.length - 1)
     // 10-24 ⓐ: the Slack thread root «<channel>/<root ts>» — the same string the vault recorder tags a turn with (thread:<root>)
     const thread = a.channel && (a.thread_ts || a.ts) && THREAD_ROOT.test(a.channel + '/' + (a.thread_ts || a.ts)) ? a.channel + '/' + (a.thread_ts || a.ts) : ''
-    if (key) out.push({ key, kind, body: m[2], user: a.user || '', userId: ids.length === 1 ? ids[0] : '', users, bot: a.sender_is_bot === 'true', thread })
+    if (key) out.push({ key, kind, body: m[2], user: a.user || '', userId: ids.length === 1 ? ids[0] : '', users, bot: a.sender_is_bot === 'true', thread,
+      // 10-24 하위 넘기기 판정 기록(lib/handoff.js): the post's own Slack coordinates for the join with the registry and the ledger
+      channel: a.channel || '', ts: a.ts || '', threadTs: a.thread_ts || '' })
   }
   return out
 }
@@ -508,9 +510,13 @@ export function fsWriteRefusal(path, writeRoots, cwd = '') {
 // guarded roots (shared board · WD memory · Work-Feedback). In a 하위 those are refused; the parent and the bot's own
 // session are never judged here. The lesson goes into the result file; the parent re-checks it and saves it.
 export const CHILD_WRITE_TOOLS = /^(Write|Edit|MultiEdit|NotebookEdit|Bash)$/
+// 10-24: the heading the result file's lessons go under — the same words as the contract line and the parser that counts them
+// for the parent (session/core.js LESSON_HEAD · a test pins the two equal)
+export const LESSON_HEAD = '## 교훈(부모가 기억으로 옮김)'
 export function childWriteLine(where) {
   return `memory guard (하위 세션): ${where} — a 하위 session does not write the bot's memory (shared board · WD memory · Work-Feedback) directly. ` +
-    'Put the lesson or note in your result file instead; your parent re-checks it and saves it. Reading those folders is fine.'
+    `Put the lesson in your result file instead, under the heading «${LESSON_HEAD}» (one «- » line per lesson, title first); ` +
+    'report_to_parent tells your parent, who re-checks it and saves it. Reading those folders is fine.'
 }
 // The file a Write-family call writes (Bash has none — memoryBashVerdict).
 export function toolWritePath(tool, e) {

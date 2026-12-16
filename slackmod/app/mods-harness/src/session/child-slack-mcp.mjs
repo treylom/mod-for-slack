@@ -20,7 +20,9 @@
 // The owner's own machine has none of our other checks, so the tool itself also refuses (reply only, before anything
 // is sent): text shaped like a key or token (Slack xox*/xapp- · sk- · GitHub gh*_ · AWS AKIA/ASIA · -----BEGIN … -----)
 // and text longer than the limit (MH_CHILD_SLACK_MAX_CHARS · default 4000 characters). The refusal names the reason, never
-// the matched value.
+// the matched value. Also refused the same way: Slack's broadcast and group mentions (<!channel> <!here> <!everyone>, the
+// legacy <!group>, a user group <!subteam^ID>, each with or without a «|label») — a child does not ping a whole channel or
+// group. Bot and owner mentions (<@U…>) and the plain words here / channel / everyone pass.
 // Env: CLAUDE_CHANNEL_SLACK_DIR = the bridge's state folder (socket = <dir>/primary.sock, as the bridge's config.ts) ·
 //      MH_CHILD_SLACK_MAX_CHARS = the length limit (a positive whole number; anything else = the default) ·
 //      MH_CHILD_SLACK_OWNER = the owner's Slack user id (U…/W…; optional).
@@ -101,10 +103,22 @@ export function secretShape(text) {
   return null
 }
 
+// [what it is, shape] — Slack's message-text forms for a broadcast or a user-group mention, with or without a «|label».
+// Case is ignored: Slack's formatting guide shows them in lower case only and says nothing of case, so any case is refused.
+// The bridge posts plain `text` without link_names, so a bare «@here» stays plain words (Slack: disabled by default).
+export const BROADCAST_SHAPES = [
+  ['a channel-wide mention (<!channel> · <!here> · <!everyone>)', /<!(?:channel|here|everyone|group)(?:\|[^>]*)?>/i],
+  ['a user-group mention (<!subteam^…>)', /<!subteam\^[^>|]*(?:\|[^>]*)?>/i],
+]
+export function broadcastShape(text) {
+  for (const [what, rx] of BROADCAST_SHAPES) if (rx.test(String(text))) return what
+  return null
+}
+
 // Is this session's thread bound to a project? Same rule as core.js foldBindings (last line per thread, project not null).
 // File = MH_BINDING_FILE, else the default binding log. Unreadable = not bound (= as before). The parent writes the line at spawn.
 export function threadBound(env, ch, ts, read = (f) => readFileSync(f, 'utf8')) {
-  const file = (env && env.MH_BINDING_FILE) || join(homedir(), '.mods-harness', 'project-bindings.jsonl')
+  const file = (env && env.MH_BINDING_FILE) || join(homedir(), '.mods-harness/project-bindings.jsonl')   // one segment: the bundle keeps this data folder name as is
   let text = ''
   try { text = String(read(file) || '') } catch (err) { return false }
   let last = null
@@ -131,6 +145,8 @@ export function bridgeLine(name, args, env) {
     }
     const secret = secretShape(a.text)
     if (secret) return { refuse: `refused: the text looks like it contains ${secret} — take it out (nothing was sent; never post keys or tokens)` }
+    const broadcast = broadcastShape(a.text)
+    if (broadcast) return { refuse: `refused: the text contains ${broadcast} — take it out (nothing was sent; a child session does not notify a whole channel or group — ask your parent if that is needed)` }
     const n = [...a.text].length
     const max = maxChars(env)
     if (n > max) return { refuse: `refused: the text is ${n} characters, over the limit of ${max} (MH_CHILD_SLACK_MAX_CHARS) — shorten it and point to your result file for the rest (nothing was sent)` }

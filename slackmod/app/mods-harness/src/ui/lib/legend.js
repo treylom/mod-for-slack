@@ -61,8 +61,9 @@ export const TC_LEGEND = [
 ]
 
 // Marks that carry their own words on screen («❖ 나무» · «◈ 프로젝트» · «◷ 예약» · «◎ 기억» · «◆ TeamClaude» · «▣ <이름>» ·
-// «← 돌아가기» · «↻ 다시 읽기» · «↳ w: 바꾸기 …»): a heading or a button's own name, not a state — not repeated here.
-export const SELF_LABELED = ['❖', '◈', '◷', '◆', '▣', '←', '↻', '↳', 'ⓘ']
+// «← 돌아가기» · «↻ 다시 읽기» · «↳ w: 바꾸기 …» · «◑ 캐시 98%» the band's 캐시 line, 11-11 r5 · «ⓘ» the about line):
+// a heading or a button's own name, not a state — not repeated here.
+export const SELF_LABELED = ['❖', '◈', '◷', '◆', '▣', '←', '↻', '↳', 'ⓘ', '◑']
 
 // every mark explained somewhere on the pane: the top legend ∪ the TeamClaude part's legend line (R7c ③)
 export const legendMarks = () => new Set([...LEGEND, ...TC_LEGEND].flatMap((x) => x.marks))

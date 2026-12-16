@@ -324,8 +324,9 @@ export function cronHead(groups, status) {
   const list = st.all ? groups || [] : (groups || []).filter((g) => g.bot === st.own)
   const jobs = list.flatMap((g) => g.jobs)
   const segs = head(st.all ? '예약(전체 ' + jobs.length + '개 · ' + list.length + '봇)' : '예약(' + (st.own || '?') + ' · ' + jobs.length + '개)')
-  // r2: `hint` = the pane's folded «◷ 예약 … ▸» line leaves this one out (band.js paneLines)
-  const other = { text: st.all ? ' · 내 것만=/mh 예약' : ' · 타세션=/mh 예약', dim: true, hint: true }
+  // 11-09 (봇 시안 ⑧ · ⓔ): the block is shown by «/mh 예약» — its hint says how to hide it · every bot's = «/mh 예약 타봇»
+  // (its hint: back to this bot's own) · `hint` = a dim tail a narrow line may give up
+  const other = { text: st.all ? ' · 내 것만=/mh 예약 타봇' : ' · 숨김=/mh 예약', dim: true, hint: true }
   const stale = Number.isFinite(st.collectedAt) && Number.isFinite(st.nowMs) && st.nowMs - st.collectedAt > (st.staleMs || 3 * 60 * 1000)
     ? [{ text: ' · ' }, { text: '수집 멈춤 ' + hhmm(st.collectedAt), color: 'yellow' }] : []
   if (!jobs.length) return [...segs, { text: ' · 걸린 예약 없음' }, ...stale, other]

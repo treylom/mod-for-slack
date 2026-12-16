@@ -10,6 +10,8 @@
   python3 -I plan.py --star-line [--repo DIR]   the end screen's GitHub star lines → rc 0. The mod for slack address is read from
                                               the copy the person installed («git remote get-url origin» of DIR, default = this
                                               repo) — a github.com address only, user/password part dropped; else a plain line
+  python3 -I plan.py --star-repo [--repo DIR]   «OWNER/REPO» of that same remote (the star question asks about it · 12-12) → rc 0 ·
+                                              prints nothing when the copy has no github.com remote (then the wizard does not ask)
   python3 -I plan.py FILE --start-line          the wizard's last line(s): how to start each bot after the install — 주인 12-02 17:57
                                               «새 tmux창 열거나 새 ubuntu창 열어서, lead 입력하기» (LEAD_START · one place) → rc 0 / 2
   python3 -I plan.py FILE --pending [--repo DIR]   the end screen's fixed list: columns left for later (pending · Slack not
@@ -131,6 +133,9 @@ FIRST_SCREENS = ('처음 켤 때 봇 창에 영어 확인 창이 두 번 뜹니�
                  ' 고른 뒤 Enter 를 누르세요. 그냥 Enter 는 «No, exit» 라서 봇이 꺼집니다(처음 한 번만 묻습니다).')
 # 수강생: the next lecture step (plugins) runs in this same window after the wizard's Claude Code is closed
 LECTURE_NEXT = '다음 강의(플러그인 설치)는 이 마법사 창에서 /exit 를 쳐서 닫은 뒤, 같은 창에서 claude 를 쳐서 엽니다.'
+# WSL (주인 12-12 강의): the root install.sh opened this wizard as a child (MODS_SETUP_SAME_WINDOW=1) and, after /exit, opens a fresh
+# shell in the same window that reads the shell settings file — so the bot name works there too. LEAD_START stays as it is.
+SAME_WINDOW = '이 마법사 창에서 /exit 를 쳐서 닫은 뒤, 같은 창에서 바로 {bot} 입력해도 됩니다(설치기가 셸 설정을 다시 읽은 새 셸을 이 창에 엽니다).'
 LECTURE_LATER = (
     ('slack', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 앱을 만들고 잇습니다 — 그때까지는 ' + LEAD_START.format(bot='lead') + '(Slack 없이 켜짐)'),
     ('children', '강의 4부 «4-9 실습: 총괄 봇을 Slack 에 잇기»에서 Slack 과 함께 정합니다'),
@@ -153,7 +158,8 @@ STAR_NO_REMOTE = '  - mod for slack: 이 마법사를 받아 온 GitHub 저장�
 _GH = re.compile(r'^(?:https://(?:[^@/\s]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$')
 
 
-def star_lines(repo=None):
+def star_repo(repo=None):
+    """«OWNER/REPO» of the installed copy's github.com origin remote, or '' (no remote · not github · git missing)."""
     import subprocess
     root = repo or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     url = ''
@@ -163,7 +169,12 @@ def star_lines(repo=None):
     except (OSError, subprocess.SubprocessError):
         url = ''
     m = _GH.match(url)
-    mine = '  - mod for slack: https://github.com/%s/%s' % (m.group(1), m.group(2)) if m else STAR_NO_REMOTE
+    return '%s/%s' % (m.group(1), m.group(2)) if m else ''
+
+
+def star_lines(repo=None):
+    slug = star_repo(repo)
+    mine = '  - mod for slack: https://github.com/%s' % slug if slug else STAR_NO_REMOTE
     return [STAR_HEAD, mine, STAR_OPENCODEX]
 
 
@@ -186,6 +197,8 @@ def start_lines(st):
         else:
             line += ' — Slack 토큰을 넣은 뒤에 켜집니다'
         out.append(line)
+    if out and os.environ.get('MODS_SETUP_SAME_WINDOW') == '1':
+        out.append(SAME_WINDOW.format(bot=' · '.join(b['name'] for b in st.get('bots', []))))
     if out:
         out.append(FIRST_SCREENS)
     if (st.get('lecture') or {}).get('student') is True:
@@ -606,6 +619,8 @@ def main(argv):
             return 0
         elif a == '--star-line':
             do_star = True
+        elif a == '--star-repo':
+            do_star = 'repo'
         elif a == '--pending':
             do_pending = True
         elif a == '--start-line':
@@ -621,6 +636,11 @@ def main(argv):
             print('plan.py: 모르는 옵션 ' + a, file=sys.stderr)
             return 2
         i += 1
+    if do_star == 'repo':
+        slug = star_repo(repo)
+        if slug:
+            print(slug)
+        return 0
     if do_star:
         print('\n'.join(star_lines(repo)))
         return 0

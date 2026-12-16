@@ -17,7 +17,7 @@ export const ROLE_ENV = Object.freeze({
 // r3 (주인 10-17 방향 · 봇 승인): depth limit instead of a count limit; count = memory headroom.
 export const MAX_DEPTH = 2
 // sh script for every folder this lane writes: new or pre-existing, it ends 0700 (argv: name, dir). Tested in r3.test.mjs.
-export const PRIVATE_DIR_SH = 'umask 077; mkdir -p "$1" && chmod 700 "$1"'
+export const PRIVATE_DIR_SH = 'umask 077; /bin/mkdir -p "$1" && /bin/chmod 700 "$1"'   // r4 Q6: absolute — no PATH lookup
 export const DEFAULT_MIN_FREE_MEM_PCT = 30
 export const DEFAULT_MAX_PRESSURE_LEVEL = 4      // refuse at kernel pressure level >= this (macOS: 1 normal · 2 warn · 4 critical) — 봇 결정 10-17 19:02
 export const DEFAULT_WARN_PRESSURE_LEVEL = 2     // at or above this (below the refusal level) = one warning line, never a refusal
@@ -29,13 +29,15 @@ export const DEFAULT_CHILD_IDLE_END_MIN = 60
 export const DEFAULT_CHILD_END_SUMMARY_H = 72    // K6: a child that ended within 3 days still hands its summary on
 export const CHILD_SWEEP_MS = 60 * 1000
 export const DEFAULT_LIVE_DIR = '$HOME/.mods-harness/live'
+export const DEFAULT_ARCHIVE_AFTER_DAYS = 3   // 11-01: ended 하위 rows older than this leave the read folders (0 = off)
 
 // Env a child must inherit (P2 probe 10-17): USER·LOGNAME (login) · ANTHROPIC_BASE_URL (account path) ·
 // the bot's identity var (soul/hook policy). TMUX/TMUX_PANE come from tmux itself (child runs in a tmux window).
 export const DEFAULT_INHERIT_ENV = Object.freeze(['USER', 'LOGNAME', 'HOME', 'PATH', 'ANTHROPIC_BASE_URL', 'MODS_HARNESS_CONFIG'])
 
 // Launch identity the hooks lane checks on every classic event (src/hooks-port: config path set, bot set,
-// session id == $.session.id()). A child gets its own preset uuid via `claude --session-id` so the check holds.
+// session id == $.session.id(), or after /clear + reload mh-optin's admission of this process). A child gets its own
+// preset uuid via `claude --session-id` so the check holds.
 export const HARNESS_ENV = Object.freeze({
   config: 'MODS_HARNESS_CONFIG',
   bot: 'MODS_HARNESS_BOT',
@@ -50,6 +52,7 @@ export const DEFAULTS = Object.freeze({
   default_model: 'sonnet',
   default_effort: 'medium',
   child_effort_cap: 'high',   // 주인 10-24 — xhigh/max = 2~3일+ 프로젝트만; 그 밖은 이 값으로 낮춤
+  child_max_with_reason: false,   // 주인 10-26 — true(봇별 · 봇) = 어려운 일 max 는 long_project 없이 유지, reason 12자+ 필수
   permission_flags: ['--dangerously-skip-permissions'],
   inherit_env: DEFAULT_INHERIT_ENV,
   inherit_env_extra: [],            // more non-secret names to pass (passed with tmux -e, visible in ps)
@@ -66,6 +69,12 @@ export const DEFAULTS = Object.freeze({
   // 10-25 창 어댑터 (src/lib/window/index.js pickBackend): auto = TMUX → tmux · HERDR_ENV=1 → herdr · Orca → refused ·
   // none → refused · tmux | herdr | none = that one whatever the env says
   window_backend: 'auto',
+  // 11-07 (봇 07:46 «실행 링크 지워짐 용의자 = 하위의 nvm 판 claude · 띄우기 환경에 DISABLE_AUTOUPDATER 없음» — 칸만, 기본 꺼짐):
+  child_claude_bin: null,           // absolute path of the claude a child runs (null = «claude» by PATH, as before)
+  child_env_set: {},                // fixed non-secret env for the child, e.g. { "DISABLE_AUTOUPDATER": "1" } (tmux -e · visible in ps)
+  // 11-15 D1f 4번 (주인 DM 0000000000 «조언 도구 - 좋습니다»): efforts at which a child starts with the advisor tool off
+  // (env CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 · judged on the effort after the cap) — e.g. ["low","medium"] · [] = off (as before)
+  child_advisor_off_efforts: [],
   min_free_mem_pct: DEFAULT_MIN_FREE_MEM_PCT,   // refuse a spawn below this free-memory % (unmeasurable = refuse)
   max_pressure_level: DEFAULT_MAX_PRESSURE_LEVEL, // refuse at kernel memory pressure level >= this (봇 10-17 결정: 4 critical)
   warn_pressure_level: DEFAULT_WARN_PRESSURE_LEVEL, // record + warn at level >= this (2 warn), not a refusal
@@ -79,6 +88,10 @@ export const DEFAULTS = Object.freeze({
   board_root: null,                 // folder that holds the rooms (this vault: <repo>/notes/100-project); null = no board
   project_rooms: {},                // project label → room folder name, when the label is not itself a room name
   board_sync_argv: null,            // run after each append with the note path added (this vault: live vault sync); null = none
+  board_block_argv: null,           // 11-09 Slack 막힘 카드: run once, not waited for, after a 막힘 line (and the live sync) with [note path, writer id, project] added; null = none
+  // 11-18 «다음 판» 일 1 (봇 가름 2 A1 · C1 · Q4 끄개 기본 켬): false = a child gets no stage_post tool (and, from 일 5,
+  // no two contract lines) — the way back for one bot without an install. Only false turns it off.
+  stage_post: false,                // public build default (port/lib/public-defaults.tsv): true = children get the stage_post tool
   // child end rules (주인 10-18 17:58) — minutes, 0 = that rule off
   child_close_after_report_min: DEFAULT_CHILD_CLOSE_AFTER_REPORT_MIN,  // ① after report_to_parent: closed after this many minutes without activity
   child_idle_alert_min: DEFAULT_CHILD_IDLE_ALERT_MIN,                  // ② no report: the parent is told once after this many idle minutes
@@ -86,6 +99,11 @@ export const DEFAULTS = Object.freeze({
   // K6 (주인 10-21 21:43 · 봇 19:39 권고): a thread message that reaches the parent after the thread's child ended
   // carries that child's last report + result file once — for a child that ended within this many hours (0 = off)
   child_end_summary_h: DEFAULT_CHILD_END_SUMMARY_H,
+  // 11-01 등록부 보관: a bot session moves ended 하위 rows (and their live records) older than this many days out of the
+  // folders every window reads (0 = off) — archiveDue / liveArchiveDue · new ids are taken from both folders
+  archive_after_days: DEFAULT_ARCHIVE_AFTER_DAYS,
+  registry_archive_dir: null,       // null = <registry_dir>/../registry-archive
+  live_archive_dir: null,           // null = <live_dir>/../live-archive
   // project names (주인 10-18 17:58): { "<name>": ["alias", "prefix-*", …] }.
   // Empty = labels as given (before 10-18). Set = spawn_child takes listed names/aliases only; rows are read through it.
   projects: {},
@@ -111,6 +129,10 @@ export function expandHome(p, home) {
   return typeof p === 'string' ? p.replace(/^\$HOME(?=\/|$)/, home).replace(/^~(?=\/|$)/, home) : p
 }
 
+// 11-01 주기 새로 켜기 (lib/fresh.js · 내부 작업 기록): session.fresh, read once with the rest
+import { freshConfig } from './lib/fresh.js'
+import { clearConfig } from './lib/clear.js'
+import { postCompactConfig } from './lib/postcompact.js'
 export function sessionConfig(raw, home) {
   const s = (raw && typeof raw === 'object' && raw.session && typeof raw.session === 'object') ? raw.session : {}
   const c = { ...DEFAULTS, ...s }
@@ -135,8 +157,17 @@ export function sessionConfig(raw, home) {
   c.child_idle_alert_min = mins(c.child_idle_alert_min, DEFAULT_CHILD_IDLE_ALERT_MIN)
   c.child_idle_end_min = mins(c.child_idle_end_min, DEFAULT_CHILD_IDLE_END_MIN)
   c.child_end_summary_h = mins(c.child_end_summary_h, DEFAULT_CHILD_END_SUMMARY_H)
+  c.stage_post = c.stage_post === true    // public build: off unless the config says true
   // the activity clock the end rules read = the ui lane's live folder (one rule: liveDirOf, used by ui settings too)
   c.live_dir = liveDirOf(raw, home)
+  c.fresh = freshConfig(raw)
+  c.clear = clearConfig(raw)            // 11-02 자동 비우기·인계 (session.fresh.clear · off in code)
+  c.post_compact = postCompactConfig(raw)   // 11-12 요약 뒤 훅 (session.post_compact · off in code)
+  // 11-01 보관: days ≥ 0 (0 = off) · the two folders default next to the ones they empty
+  c.archive_after_days = mins(c.archive_after_days, DEFAULT_ARCHIVE_AFTER_DAYS)
+  const sibling = (dir, name) => String(dir || '').replace(/\/+$/, '').replace(/\/[^/]*$/, '') + '/' + name
+  c.registry_archive_dir = typeof c.registry_archive_dir === 'string' && c.registry_archive_dir ? expandHome(c.registry_archive_dir, home) : sibling(c.registry_dir, 'registry-archive')
+  c.live_archive_dir = typeof c.live_archive_dir === 'string' && c.live_archive_dir ? expandHome(c.live_archive_dir, home) : sibling(c.live_dir, 'live-archive')
   const secret = new Set(c.secret_env)
   c.inherit_env = c.inherit_env.filter((n) => !secret.has(n))           // a secret name never rides on argv
   c.inherit_env_extra = c.inherit_env_extra.filter((n) => !secret.has(n))
@@ -148,12 +179,23 @@ export function sessionConfig(raw, home) {
   const py = raw && raw.paths && typeof raw.paths.pythonExecutable === 'string' ? expandHome(raw.paths.pythonExecutable, home) : ''
   c.python_exe = py.startsWith('/') ? py : 'python3'
   c.children = c.children !== false                  // 10-26: only the literal false is «off» (a bad value = as before)
+  // 11-07 slots: a bin that is not an absolute plain path = the default · env names ENV_NAME, values one line ≤ 200 chars, never a
+  // secret name and never one of the role/harness names (those are the lane's own)
+  c.child_claude_bin = typeof c.child_claude_bin === 'string' && /^\/[A-Za-z0-9._\/+-]+$/.test(c.child_claude_bin) && !c.child_claude_bin.includes('/../') ? c.child_claude_bin : null
+  const envSet = {}
+  if (c.child_env_set && typeof c.child_env_set === 'object' && !Array.isArray(c.child_env_set)) {
+    const own = new Set([...Object.values(ROLE_ENV), ...Object.values(HARNESS_ENV)])
+    for (const [k, v] of Object.entries(c.child_env_set)) if (/^[A-Z_][A-Z0-9_]{0,63}$/.test(k) && !secret.has(k) && !own.has(k) && typeof v === 'string' && v.length <= 200 && !/[\n\r\0]/.test(v)) envSet[k] = v
+  }
+  c.child_env_set = envSet
+  c.child_advisor_off_efforts = Array.isArray(c.child_advisor_off_efforts) ? [...new Set(c.child_advisor_off_efforts.filter((x) => EFFORTS.has(x)))] : []
   c.child_mcp_by_type = mcpByType(c.child_mcp_by_type, home)
   c.searchflow_types = Array.isArray(c.searchflow_types) ? c.searchflow_types.map(normType).filter(Boolean) : ['research']
   // S6 (주인 · 봇): the child default model/effort may be raised per bot in config; a bad value = plugin default
   if (typeof c.default_model !== 'string' || !MODEL_NAME.test(c.default_model)) c.default_model = DEFAULTS.default_model
   if (!EFFORTS.has(c.default_effort)) c.default_effort = DEFAULTS.default_effort
   if (!EFFORTS.has(c.child_effort_cap)) c.child_effort_cap = DEFAULTS.child_effort_cap
+  c.child_max_with_reason = c.child_max_with_reason === true
   const m = Number(c.min_free_mem_pct)
   c.min_free_mem_pct = Number.isFinite(m) && m >= 0 && m <= 100 ? m : DEFAULT_MIN_FREE_MEM_PCT
   const lv = Number(c.max_pressure_level)
@@ -180,6 +222,8 @@ export function sessionConfig(raw, home) {
   c.project_rooms = rooms
   c.board_sync_argv = Array.isArray(c.board_sync_argv) && c.board_sync_argv.length && c.board_sync_argv.every((x) => typeof x === 'string' && x)
     ? c.board_sync_argv.map((x) => expandHome(x, home)) : null
+  c.board_block_argv = Array.isArray(c.board_block_argv) && c.board_block_argv.length && c.board_block_argv.every((x) => typeof x === 'string' && x)
+    ? c.board_block_argv.map((x) => expandHome(x, home)) : null
   return c
 }
 
@@ -271,7 +315,14 @@ export function channelHead(text) {
   const m = String(text || '').match(/^<channel ([^>\n]{1,2000})>/)
   if (!m) return null
   const attrs = {}
-  for (const a of m[1].matchAll(/([a-z_]{1,32})="([^"]{0,200})"/g)) attrs[a[1]] = a[2]
+  // 11-08 (DESIGN mods-discord-support-1108 설계 메모): an attribute twice = no head — the Discord plugin keeps quotes in
+  // attachment names, so a later `chat_id="…" thread_ts="…"` inside one would otherwise overwrite the real ones
+  for (const a of m[1].matchAll(/([a-z_]{1,32})="([^"]{0,200})"/g)) {
+    if (Object.prototype.hasOwnProperty.call(attrs, a[1])) return null
+    attrs[a[1]] = a[2]
+  }
+  // a Discord delivery never carries Slack thread fields — one that does was written by its sender, not by the plugin
+  if (/discord/i.test(attrs.source || '') && (attrs.channel != null || attrs.thread_ts != null)) return null
   const thread = attrs.thread_ts || attrs.ts || null
   // Discord-style tags say chat_id=; the live Slack bridge (server:slack-channel) says channel= (10-18 pilot) — read either
   const chat = attrs.chat_id || attrs.channel || null
@@ -322,12 +373,101 @@ export function childSlackVerdict(tool, input, thread) {
 // S3 Bash side (봇): a child's Bash that names a vault sender script or a Slack/Discord
 // API host is refused — the habit path (vault rules mention slack-send.py), not a sandbox. Whatever else is left
 // (reading a token and calling the API another way) is recorded, not chased.
-export const CHILD_BASH_SEND = /(slack-send\.py|slack_file_send\.py|slack_canvas\.py|discord-embed-send\.py|slack\.com\/api|discord(?:app)?\.com\/api)/i
+// 11-10 r5 (감사 FIX2): + the slack-auto entry (src/slack-auto/slack-auto.sh → slack_auto.py: chat.postMessage · chat.update)
+export const CHILD_BASH_SEND = /(slack-send\.py|slack_file_send\.py|slack_canvas\.py|discord-embed-send\.py|slack-auto\.sh|slack_auto\.py|slack\.com\/api|discord(?:app)?\.com\/api)/i
 // 10-19 (봇 실측 · 봇 H): the old line («자기 스레드 답글 도구만») named a tool a child does not have while S3 is off
 // (session.child_mcp_config without the Slack server) — this one is true in both states, with no config read in the guard
 export const CHILD_BASH_REFUSAL = 'child slack: 하위 세션은 Bash 로 Slack·Discord 에 보내지 않아요 — 자기 스레드 답은 mcp__slack-channel__reply(이 세션에 그 도구가 있을 때만), 없으면 report_to_parent 로 부모에게 (Bash sender refused)'
+// 11-09 (봇 하위가 발신기 파일을 grep 하다 거절됨 · bot-NNNNNN): a command that names a sender but only READS passes —
+// security narrowing, so conservative: quotes are not parsed (over-splitting can only refuse more) · every piece split on
+// ; & | newline must start with a read-only command · nothing may run code another way (substitution, grouping, redirect,
+// process substitution, zsh glob qualifier, an option not on that command's list). Anything in doubt = refused as before.
+// 11-10 r5 (감사 FIX1): git's signature placeholders (%G? %GG %GS %GK %GF %GP %GT, also with the + - space modifiers:
+// %+G? %-G? «% G?») run gpg on a signed commit, as --show-signature does — so a git piece holding %G is refused like it.
+// Judged on the whole piece with quotes and backslashes taken out (the guard splits on blanks without parsing quotes,
+// so «--format='% G?'» is two words; a value given as its own word is covered the same way). %%G (a literal) is refused too.
+// Not closed by this (same as before 11-09): a two-step bypass where an earlier command that names no sender sets
+// git config / env, and glob-spelled sender paths — this guard is the habit path, not a sandbox.
+// 12-09 덜어내기 승인 2번(주인 17:52 «전부 추천대로» · 걸림 :43·:55·:98·:103): 읽기만 하는 꼴을 더 통과시킨다 — 고친 곳 셋.
+// ① 머리 = + stat · shasum · sort · cut · sed(아래 sed 조건) · cd(리터럴 폴더 하나 · 옵션 ❌) ② `$HOME` 낱말(뒤가 이름 글자가 아닐 때)만
+// 고정 문자열로 바꿔 본다 — 다른 $ · ${ · $( 는 그대로 거부 ③ sed = -n 과 -E 만 · 대본 낱말(따옴표 벗김)은 «숫자·쉼표·p·d·공백»뿐
+// (w·W·e·r·R·s 명령 = 쓰기·실행 길이라 거부). 그 밖(heredoc · cp · python · node · bash · 리다이렉트 · 치환)은 옛 그대로 거부.
+const CHILD_BASH_READ_HEAD = new Set(['grep', 'rg', 'cat', 'head', 'tail', 'wc', 'ls', 'stat', 'shasum', 'sort', 'cut', 'sed', 'cd'])
+const CHILD_BASH_HOME = /\$HOME(?![A-Za-z0-9_])/g
+const CHILD_BASH_GIT_READ = new Set(['log', 'show', 'diff', 'status', 'hash-object'])
+const CHILD_BASH_DEVNULL = /(^|[ \t])(?:[12&]?>>?[ \t]*\/dev\/null|2>&1)(?=[ \t;&|\n]|$)/g
+// Options are ALLOWED per command, never refused by name (security review: r1 judged quoted tokens raw — `rg '--pre=sh'`
+// passed and sh ran — and any list of bad names misses the one nobody listed: rg --pre · git --output/--ext-diff/--textconv ·
+// grep here is ugrep with --filter/--pager/--view/-Q/--config). A token starting with «-» (quotes and backslashes taken out)
+// must be `-` / `--`, a short bundle whose letters are all in that command's short set (digits allowed: -A3 · -1 · -n20),
+// or a long option whose name before «=» is in that command's long set — exact, no abbreviation. Anything else = refused.
+const CHILD_BASH_GREP_LONG = new Set(['line-number', 'count', 'files-with-matches', 'files-without-match', 'ignore-case', 'smart-case',
+  'recursive', 'fixed-strings', 'extended-regexp', 'perl-regexp', 'word-regexp', 'line-regexp', 'context', 'after-context',
+  'before-context', 'max-count', 'no-filename', 'with-filename', 'only-matching', 'invert-match', 'quiet', 'silent', 'color',
+  'colour', 'include', 'exclude', 'exclude-dir', 'glob', 'iglob', 'type', 'type-not', 'hidden', 'no-ignore', 'no-heading',
+  'heading', 'column', 'sort', 'max-depth', 'regexp', 'file', 'binary-files', 'multiline', 'files', 'vimgrep', 'trim',
+  'count-matches', 'no-messages', 'json', 'stats'])
+const CHILD_BASH_GIT_LONG = new Set(['no-pager', 'oneline', 'stat', 'numstat', 'shortstat', 'name-only', 'name-status', 'format',
+  'pretty', 'follow', 'since', 'until', 'after', 'before', 'author', 'committer', 'grep', 'all', 'decorate', 'no-decorate', 'graph',
+  'reverse', 'no-color', 'color', 'patch', 'no-patch', 'unified', 'cached', 'staged', 'short', 'porcelain', 'branch',
+  'untracked-files', 'ignored', 'abbrev-commit', 'abbrev', 'date', 'max-count', 'skip', 'first-parent', 'merges', 'no-merges',
+  'word-diff', 'ignore-all-space', 'ignore-space-change', 'no-ext-diff', 'no-textconv', 'full-diff', 'raw', 'summary',
+  'diff-filter', 'relative', 'exit-code', 'quiet', 'minimal', 'histogram', 'patience', 'no-index', 'full-index', 'color-words',
+  'stdin', 'no-filters', 'source', 'no-renames', 'find-renames', 'check'])
+const CHILD_BASH_OPTS = {
+  grep: { short: 'rRnlLiIHhcvwxFEePoqsABCm', long: CHILD_BASH_GREP_LONG },
+  rg: { short: 'rRnlLiIHhcvwxFEePoqsABCm', long: CHILD_BASH_GREP_LONG },
+  cat: { short: 'benstuv', long: new Set() },
+  head: { short: 'nc', long: new Set() },
+  tail: { short: 'ncfFqr', long: new Set() },
+  wc: { short: 'lwcmL', long: new Set() },
+  ls: { short: 'ABCFGHLOPRSTUWabcdefghiklmnopqrstuvwx1@%', long: new Set(['color']) },
+  git: { short: 'pnsuUMCRbzcmSGt', long: CHILD_BASH_GIT_LONG },              // no w: hash-object -w writes an object (verifier r3)
+  stat: { short: 'LFlnqrsx', long: new Set() },                                 // no f/t: 형식 글은 낱말 값으로만 오므로 짧은 묶음엔 안 둠
+  shasum: { short: 'a', long: new Set() },                                      // no c(-c = 목록 파일 읽기 · 무해하나 좁게) · -a 256 = 값 낱말
+  sort: { short: 'nrfubdhgMVstk', long: new Set() },                             // no o(-o 쓰기) · no T(임시 폴더) · --compress-program ❌(긴 옵션 없음)
+  cut: { short: 'cfbsnd', long: new Set() },                                     // -d 는 붙여 쓰면(-d:) 거부 · 띄워 쓴 값만
+  sed: { short: 'nE', long: new Set() },                                        // -i(제자리 쓰기) · -f(대본 파일) · -e ❌
+  cd: { short: '', long: new Set() },                                           // 옵션 ❌
+}
+const CHILD_BASH_SED_SCRIPT = /^(['"]?)[0-9,pd]+\1$/                             // 1,20p · '5p' · 3d 꼴만(따옴표 짝) — w/W/e/r/R/s/y 명령이 낄 자리 없음
+function childBashOptOk(head, token) {
+  const t = token.replace(/['"\\]/g, '')                                          // the shell takes quotes and backslashes out before the program sees it
+  if (!t.startsWith('-') || t === '-' || t === '--') return true                 // an argument (pattern · path · revision) · stdin · end of options
+  if (t.startsWith('--')) return CHILD_BASH_OPTS[head].long.has(t.slice(2).split('=')[0])        // long: exact name in the list
+  return [...t.slice(1)].every((c) => /[0-9]/.test(c) || CHILD_BASH_OPTS[head].short.includes(c))  // short bundle: listed letters and digits only
+}
+function childBashReadOnly(command) {
+  const s = command.replace(CHILD_BASH_DEVNULL, '$1')                            // only `>/dev/null` `2>/dev/null` `&>/dev/null` `2>&1` are kept
+    .replace(CHILD_BASH_HOME, '/HOME')                                           // 12-09 ②: $HOME 만 고정 글로(뒤에 이름 글자가 붙으면 그대로 = 거부)
+  if (/[`$(){}<>]/.test(s)) return false                                          // check:subst — $( ` ${ <( >( =( {…} heredoc · redirect · *(e:…:)
+  if (/[\x00-\x08\x0b-\x1f\x7f]/.test(s)) return false                            // check:ctrl — control characters other than tab / newline
+  if (/(^|[^\w.-])(?:eval|source|exec)(?![\w.-])/.test(s)) return false          // check:word — eval · source · exec anywhere (belt and braces)
+  for (const piece of s.split(/[;&|\n]/)) {
+    const w = piece.trim().split(/[ \t]+/)
+    if (w[0] === '') continue                                                      // an empty piece (between && · || · trailing ;)
+    if (w[0] === 'git' && !CHILD_BASH_GIT_READ.has(w[1] === '--no-pager' ? w[2] : w[1])) return false   // check:git — git <read subcommand> only (no -c · -C)
+    if (w[0] === 'git' && /%[ +-]?G/.test(piece.replace(/['"\\]/g, ''))) return false  // check:gpg — signature placeholders (r5)
+    if (w[0] !== 'git' && !CHILD_BASH_READ_HEAD.has(w[0])) return false          // check:head — every piece starts with a read-only command
+    if (!w.slice(1).every((t) => childBashOptOk(w[0], t))) return false           // check:opts — only the options listed for that command
+    if (w[0] === 'cd') {                                                           // check:cd — 리터럴 폴더 정확히 하나만(12-09 · r2 봇 판정)
+      if (w.length !== 2) return false                                             // 무인자(= HOME) · 둘 이상 = 거부
+      const d = w[1].replace(/['"\\]/g, '')
+      if (d === '' || d.startsWith('-') || d.startsWith('~') || /[*?[\]]/.test(d)) return false   // cd - · -- · 글롭 · 틸드 확장 = 거부
+    }
+    if (w[0] === 'sed') {                                                          // check:sed — 대본 낱말 하나 · «숫자·쉼표·p·d» 만(12-09)
+      const toks = w.slice(1)
+      const args = toks.filter((t) => !t.startsWith('-'))
+      if (!toks.includes('-n')) return false                                      // -n 없는 sed = 거부
+      if (args.length < 1 || !CHILD_BASH_SED_SCRIPT.test(args[0])) return false   // 대본 = 첫 비옵션 낱말(따옴표 짝 맞음 · 공백 없음)
+      if (toks.some((t) => t !== args[0] && /['"\\]/.test(t))) return false       // 대본 밖 낱말에 따옴표·역빗금 = 거부(따옴표로 대본을 여러 낱말에 걸치는 꼴 막기)
+    }
+  }
+  return true
+}
 export function childBashVerdict(command) {
-  return typeof command === 'string' && CHILD_BASH_SEND.test(command) ? CHILD_BASH_REFUSAL : null
+  if (typeof command !== 'string' || !CHILD_BASH_SEND.test(command)) return null
+  return childBashReadOnly(command) ? null : CHILD_BASH_REFUSAL
 }
 
 // S4 close_child (봇 승인): may this parent close this registry row? null = yes, else the refusal line.
@@ -335,12 +475,44 @@ export function childBashVerdict(command) {
 // index.js spawnChild) — the target always comes from the row, never from the call.
 export const CLOSE_ID = /^[A-Za-z0-9_-]{1,80}$/
 const TMUX_NAME = /^[A-Za-z0-9_.-]{1,80}$/
-export function closeCheck(row, meId, id) {
+
+// ── 11-01 고아 손주 (내부 작업 기록 · bot-NNNNNN): a 하위 that ends (closed by its parent, its
+// own end rules, the panel, a crash) left its live 손주 to nobody — close_child asked «own child only», the parent was gone,
+// and only that parent's 1-minute sweep would ever have closed them (실례 11-01: three 손주 2~5 days on, one ~30% CPU).
+// Rule (가) 조부모 승계: while a row's parent row is a 하위 that is ended/failed, the row belongs to that parent's parent —
+// close_child · send_to_child · list_children · the end-rule sweep and report_to_parent all read this one owner. The rule
+// is read at each use (nothing is rewritten), so it holds however the parent ended. One step only (depth ≤ 2: the heir is
+// a bot's own session). A parent row that is missing, live, or a bot's own session (a bot restart keeps its id, ③) =
+// the direct parent stays the owner. A persistent 손주 keeps «only close_child ends it» (the heir's sweep skips it).
+export function ownerOf(row, parentRow) {
+  if (!row || typeof row.parent_id !== 'string' || !row.parent_id) return null
+  const p = parentRow
+  if (p && p.id === row.parent_id && p.role === 'child' && (p.status === 'ended' || p.status === 'failed') &&
+    typeof p.parent_id === 'string' && p.parent_id !== '' && p.parent_id !== row.id) return p.parent_id
+  return row.parent_id
+}
+// rows (all registry rows) → (row) → its owner now (ownerOf with the row's parent looked up in the same rows)
+export function ownerIndex(rows) {
+  const byId = new Map()
+  for (const r of rows || []) if (r && typeof r.id === 'string') byId.set(r.id, r)
+  return (row) => ownerOf(row, row ? byId.get(row.parent_id) : null)
+}
+// the refusal for a caller that is not the owner (names the heir when the parent ended)
+function notYours(row, parentRow, id) {
+  const owner = ownerOf(row, parentRow)
+  return owner && owner !== row.parent_id
+    ? `${id} is not your child (its parent ${row.parent_id} ended — it belongs to ${owner} now)`
+    : `${id} is not your child (its parent is ${row.parent_id || 'unknown'})`
+}
+
+export function closeCheck(row, meId, id, parentRow) {
   if (!CLOSE_ID.test(String(id || ''))) return 'child id must be letters, digits, - or _'
   if (!row) return `no registry row ${id}`
   if (row.role !== 'child') return `${id} is not a child session`
-  // ⓒ: a handed-off row placed under a lead is also closed by the caller that took the job (its thread duty) — nothing wider
-  if (!meId || (row.parent_id !== meId && threadDutyOf(row) !== meId)) return `${id} is not your child (its parent is ${row.parent_id || 'unknown'})`
+  // ⓒ: a handed-off row placed under a lead is also closed by the caller that took the job (its thread duty) — nothing wider ·
+  // 11-01: the owner = ownerOf (an ended 하위's 손주 belongs to its grandparent)
+  const duty = threadDutyOf(row)
+  if (!meId || (ownerOf(row, parentRow) !== meId && (duty === row.parent_id || duty !== meId))) return notYours(row, parentRow, id)
   if (row.status === 'ended' || row.status === 'failed') return `${id} is already ${row.status}`
   if (!ownWindow(row)) return `${id} has no window of its own in the registry row`
   return null
@@ -383,7 +555,7 @@ export const PARENT_MESSAGE_HEAD = '[parent message'
 export function parentMessageHead(parentId) {
   return `${PARENT_MESSAGE_HEAD} from ${parentId}]`
 }
-export function sendChildCheck(row, meId, id, message) {
+export function sendChildCheck(row, meId, id, message, parentRow) {
   if (!CLOSE_ID.test(String(id || ''))) return 'child id must be letters, digits, - or _'
   const text = typeof message === 'string' ? message.trim() : ''
   if (!text) return 'message is empty'
@@ -391,7 +563,7 @@ export function sendChildCheck(row, meId, id, message) {
   if (n > SEND_CHILD_MAX) return `message is ${n} characters, over the limit of ${SEND_CHILD_MAX} — put the long part in a file and send its path`
   if (!row) return `no registry row ${id}`
   if (row.role !== 'child') return `${id} is not a child session`
-  if (!meId || row.parent_id !== meId) return `${id} is not your child (its parent is ${row.parent_id || 'unknown'})`
+  if (!meId || ownerOf(row, parentRow) !== meId) return notYours(row, parentRow, id)   // 11-01: an heir may write too
   if (row.status === 'ended' || row.status === 'failed') return `${id} is already ${row.status} — it takes no messages`
   if (row.status !== 'running' && row.status !== 'starting') return `${id} is not running (status ${row.status || 'none'})`
   if (!UUID.test(String(row.session_uuid || ''))) return `${id} has no session id in its registry row`
@@ -577,6 +749,24 @@ export function dispatchPlan(rows, parentId, head) {
 }
 export const DISPATCH_FAIL_REASONS = ['ambiguous', 'not-ready', 'not-delivered', 'error']
 
+// 10-24 (봇 하위 세션 · 부모 19:5x 승인 «글 잃음 0 이 최우선»): the registry row carries the child's session id from the
+// moment it is spawned, so dispatchPlan reads it ready seconds before its process is up — 9 of the 9 «no live session»
+// failures in dispatch.jsonl (10-23~24) came 0–5 s after that child's started_at, every child then working 20–60 min.
+// startingMiss = this send failed because no session by that id is live YET (the engine's words) and the child started
+// under DISPATCH_START_GRACE_MS ago → the caller sends again every DISPATCH_RETRY_MS, at most DISPATCH_RETRY_MAX times;
+// still not delivered = the parent takes the message as before (nothing lost).
+export const DISPATCH_START_GRACE_MS = 60 * 1000
+export const DISPATCH_RETRY_MS = 5 * 1000
+export const DISPATCH_RETRY_MAX = 6
+export function notLiveYet(sent) {
+  return Boolean(sent && !sent.isDelivered && /no live session/i.test(String(sent.reason || '')))
+}
+export function startingMiss(sent, row, nowMs) {
+  if (!notLiveYet(sent)) return false
+  const t = Date.parse(row && row.started_at)
+  return Number.isFinite(t) && nowMs - t >= -5000 && nowMs - t < DISPATCH_START_GRACE_MS
+}
+
 // ── K6 (주인 10-21 21:43 · 봇 19:39 권고 K6): a closed child's summary carries on ─────────────────────
 // Before: only a HANDED-OFF child left its last report for the parent (handBack · 10-19 E · owner messages only). An ordinary
 // child is closed 10 min after its report and the next message in its thread reached a parent that never saw that work;
@@ -589,6 +779,64 @@ export const DISPATCH_FAIL_REASONS = ['ambiguous', 'not-ready', 'not-delivered',
 export function childEndMs(row) {
   const t = ['ended_at', 'updated_at', 'last_report_at'].map((k) => isoMsOf(row && row[k])).filter((v) => v !== null)
   return t.length ? Math.max(...t) : null
+}
+
+// ── 11-01 등록부 보관 (내부 작업 기록 ⓑ · bot-NNNNNN): ended rows pile up for good (11-01: 1,208 rows, 1,183
+// ended, 964 untouched for 3+ days) and every window's ui lane lists the folder every 5 s, the session sweep reads it every
+// minute. A bot's own session moves, once an hour, the rows that are over to <registry_archive_dir> (same file name):
+// a 하위 (role child — a bot's own row is rewritten at its restart, never moved) · ended or failed · its end
+// (childEndMs, else the file's mtime) older than the cut · named as parent by no running/starting row (that row's owner
+// is read through it — ownerOf). Cut = archive_after_days, never under child_end_summary_h (K6 reads rows that young).
+// New ids are taken from both folders (index.js takenIds), so an archived id is never given again.
+export function archiveCutMs(cfg) {
+  const d = Number(cfg && cfg.archive_after_days)
+  if (!(d > 0)) return 0
+  const h = Number(cfg && cfg.child_end_summary_h)
+  return Math.max(d * 86400000, h > 0 ? h * 3600000 : 0)
+}
+export function archiveDue(rows, mtimes, nowMs, cutMs) {
+  if (!(cutMs > 0)) return []
+  const liveParents = new Set()
+  for (const r of rows || []) if (r && (r.status === 'running' || r.status === 'starting') && typeof r.parent_id === 'string') liveParents.add(r.parent_id)
+  const out = []
+  for (const r of rows || []) {
+    if (!r || r.role !== 'child' || !CLOSE_ID.test(String(r.id || '')) || (r.status !== 'ended' && r.status !== 'failed')) continue
+    if (liveParents.has(r.id)) continue
+    const m = mtimes && mtimes.get(r.id)
+    const t = childEndMs(r) ?? (Number.isFinite(m) && m > 0 ? m : null)
+    if (t === null || nowMs - t <= cutMs) continue
+    out.push(r.id)
+  }
+  return out.sort()
+}
+// the ui lane's live records of sessions that are over: <id>.json whose registry row is ended/failed or gone (archived),
+// not rewritten for longer than the cut (a running session rewrites its own at least every beat)
+export function liveArchiveDue(entries, rowsById, nowMs, cutMs) {
+  if (!(cutMs > 0)) return []
+  const out = []
+  for (const x of entries || []) {
+    const name = x && typeof x === 'object' ? x.name : null
+    if (typeof name !== 'string' || !name.endsWith('.json') || !CLOSE_ID.test(name.slice(0, -5))) continue
+    if (!(Number.isFinite(x.mtimeMs) && x.mtimeMs > 0) || nowMs - x.mtimeMs <= cutMs) continue
+    const row = rowsById && rowsById.get(name.slice(0, -5))
+    if (row && row.status !== 'ended' && row.status !== 'failed') continue
+    out.push(name)
+  }
+  return out.sort()
+}
+// one shell run moves a batch: never over an existing file (mv -n, and the -e check first) · the count moved is printed
+export const ARCHIVE_SH = 'src=$1; dst=$2; shift 2; n=0; for f in "$@"; do [ -e "$dst/$f" ] && continue; mv -n "$src/$f" "$dst/$f" 2>/dev/null && [ ! -e "$src/$f" ] && n=$((n+1)); done; echo "$n"'
+export const ARCHIVE_BATCH_MAX = 400
+
+// 11-01: report_to_parent of a 손주 whose parent ended goes to the heir (ownerOf) — the parent's session is gone
+export function reportTarget(parentRow, grandRow) {
+  const p = parentRow
+  if (p && p.role === 'child' && (p.status === 'ended' || p.status === 'failed') && grandRow && typeof p.parent_id === 'string' &&
+    grandRow.id === p.parent_id && grandRow.session_uuid) return { row: grandRow, inheritedFrom: p.id }
+  return { row: p || null, inheritedFrom: null }
+}
+export function inheritedReportHead(parentId) {
+  return `[inherited · its parent ${parentId} ended, so this report comes to you]`
 }
 // p7 r2 (적대 재검 D6): a start failure (status failed · tmux never ran it · no report) is not an ended child — the spawn
 // tool already told the parent, and counting it hid the earlier child's real report («A + failed start B → B»)
@@ -718,7 +966,8 @@ export function childShown(row) {
 // and the usual checks refuse it)
 export function ownChildByName(rows, meId, given) {
   if (typeof given !== 'string' || !given || !meId) return null
-  const hit = (rows || []).filter((r) => r && r.role === 'child' && r.parent_id === meId && typeof r.id === 'string' && r.id !== given && childShown(r) === given)
+  const owner = ownerIndex(rows)   // 11-01: an inherited 손주 counts as the heir's own
+  const hit = (rows || []).filter((r) => r && r.role === 'child' && owner(r) === meId && typeof r.id === 'string' && r.id !== given && childShown(r) === given)
   return hit.length === 1 ? hit[0].id : null
 }
 
@@ -880,6 +1129,7 @@ export const ENDED_WORDS = Object.freeze({
   'idle-timeout': '무활동 자동 닫힘 · 미완',
   'owner-back': '주인이 본 봇으로 돌림',
   'handoff-quiet': '스레드 조용 · 자동 닫힘',
+  'fresh-restart': '새로 켜기 · 같은 과제로 다시 엶',   // 11-07 하위 새로 켜기 (lib/fresh.js childFreshStep)
 })
 
 // The tree's «남은 시간 또는 끝난 이유» for one child row → { text, tone } | null (tone: sub · yellow · red · dim).
@@ -914,6 +1164,38 @@ export function childEndLabel(row, live, nowMs, cfg) {
 export const MAX_REASON_MIN = 12
 export const REASON_MAX_LEN = 300
 
+// 11-18 «다음 판» 일 3 (봇 가름 2 B1 · Q1 짧은 이름 6칸): the short name a parent may give a child (spawn_child `short`
+// → registry row `short_name`) — one line, no space at either end, at most 6 terminal cells. The cell table is the ui lane's
+// text.js charWidth (한글·한자·전각 = 2 · combining / zero-width = 0 · else 1) — kept the same here (the pane draws it in a
+// 6-cell column, fullgraph.js pad(nameOf(s), 6)); the two are compared by the ui lane's 일 4 test H4.
+export const SHORT_MAX = 6
+function cellOf(cp) {
+  if (cp < 32 || (cp >= 0x7f && cp < 0xa0)) return 0
+  if ((cp >= 0x300 && cp <= 0x36f) || (cp >= 0x1160 && cp <= 0x11ff) || (cp >= 0x200b && cp <= 0x200f) ||
+      (cp >= 0x20d0 && cp <= 0x20ff) || (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xfe20 && cp <= 0xfe2f)) return 0
+  if ((cp >= 0x1100 && cp <= 0x115f) || cp === 0x2329 || cp === 0x232a ||
+      (cp >= 0x2e80 && cp <= 0x303e) || (cp >= 0x3041 && cp <= 0x33ff) || (cp >= 0x3400 && cp <= 0x4dbf) ||
+      (cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0xa000 && cp <= 0xa4cf) || (cp >= 0xa960 && cp <= 0xa97f) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe10 && cp <= 0xfe19) ||
+      (cp >= 0xfe30 && cp <= 0xfe6f) || (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x1f300 && cp <= 0x1f64f) || (cp >= 0x1f900 && cp <= 0x1f9ff) || (cp >= 0x20000 && cp <= 0x3fffd)) return 2
+  return 1
+}
+export function cellWidth(s) {
+  let w = 0
+  for (const ch of String(s == null ? '' : s)) w += cellOf(ch.codePointAt(0))
+  return w
+}
+// 덧붙임 D5: at least one visible cell (a name of zero-width letters only would leave the name cell looking empty)
+export function shortOk(v) {
+  return labelOk(v) && v === v.trim() && cellWidth(v) >= 1 && cellWidth(v) <= SHORT_MAX
+}
+// 덧붙임 D4: a blank short (empty once the spaces at either end are taken off) = not given — the one place it is read, so the
+// check, the registry row and the reopen (restartChild · respawnCallLine) all see the same value. Anything else as given.
+export function shortGiven(v) {
+  return v == null || (typeof v === 'string' && !v.trim()) ? undefined : v
+}
+
 export function validateSpawn(input, opts = {}) {
   const errs = []
   if (!input || typeof input !== 'object') return ['input must be an object']
@@ -923,6 +1205,7 @@ export function validateSpawn(input, opts = {}) {
   if (input.permalink != null && (typeof input.permalink !== 'string' || !/^https:\/\//.test(input.permalink))) errs.push('permalink must be https')
   if (input.project != null && !labelOk(input.project)) errs.push('project must be one line of 1-64 characters')
   if (input.type != null && !labelOk(input.type)) errs.push('type must be one line of 1-64 characters')
+  if (input.short != null && !shortOk(input.short)) errs.push('short must be one line of at most 6 cells (a Korean letter = 2)')
   if (input.effort != null && !EFFORTS.has(input.effort)) errs.push('effort must be one of ' + [...EFFORTS].join('|'))
   // MODEL_NAME (above): provider/model allowed once
   if (input.model != null && (typeof input.model !== 'string' || !MODEL_NAME.test(input.model))) errs.push('model name invalid')
@@ -934,15 +1217,22 @@ export function validateSpawn(input, opts = {}) {
   if (input.persistent === true && effort === 'max' && reasonOk && [...String(input.reason || '').trim()].length < MAX_REASON_MIN) {
     errs.push(`persistent: true with effort max needs reason — one line of ${MAX_REASON_MIN}+ characters on why this standing child must stay at max (max = hard tasks only; otherwise use xhigh or lower)`)
   }
+  // 10-26: a bot with session.child_max_with_reason keeps max without long_project (capChildEffort) — only with a reason
+  if (opts && opts.maxWithReason === true && effort === 'max' && input.long_project !== true && reasonOk && [...String(input.reason || '').trim()].length < MAX_REASON_MIN) {
+    errs.push(`effort max without long_project needs reason — one line of ${MAX_REASON_MIN}+ characters on why this task is hard (this bot may run max children for hard tasks; otherwise use high)`)
+  }
   return errs
 }
 
 // 주인 10-24 14:45: child effort follows how long the work runs — xhigh/max only for a project of
 // 2–3+ days (spawn input long_project: true). Otherwise an effort above the cap (config session.child_effort_cap,
 // default 'high') is lowered to the cap and the spawn reply says so in one line. Runs AFTER validateSpawn on the raw input.
-export function capChildEffort(effort, longProject, cap) {
+// 10-26: maxWithReason (config session.child_max_with_reason, per bot) = max is kept without long_project; validateSpawn
+// has already refused it when the reason is missing. xhigh is still lowered.
+export function capChildEffort(effort, longProject, cap, maxWithReason) {
   const c = EFFORTS.has(cap) ? cap : DEFAULTS.child_effort_cap
   if (longProject === true || !EFFORTS.has(effort)) return { effort, lowered: null }
+  if (maxWithReason === true && effort === 'max') return { effort, lowered: null }
   if (EFFORT_ORDER.indexOf(effort) > EFFORT_ORDER.indexOf(c)) return { effort: c, lowered: { from: effort, to: c } }
   return { effort, lowered: null }
 }
@@ -956,6 +1246,7 @@ export function buildChildEnv(cfg, envGet, ids) {
     const v = envGet(n)
     if (typeof v === 'string' && v !== '') env[n] = v
   }
+  for (const [k, v] of Object.entries(cfg.child_env_set || {})) env[k] = v      // 11-07 slot (off by default) · role names below win
   env[ROLE_ENV.role] = 'child'
   env[ROLE_ENV.id] = ids.childId
   env[ROLE_ENV.parent] = ids.parentId
@@ -963,6 +1254,20 @@ export function buildChildEnv(cfg, envGet, ids) {
   env[ROLE_ENV.bot] = ids.bot                 // = HARNESS_ENV.bot (one name)
   env[ROLE_ENV.depth] = String(Number.isInteger(ids.depth) ? ids.depth : 1)
   if (ids.sessionUuid && UUID.test(ids.sessionUuid)) env[HARNESS_ENV.session] = ids.sessionUuid
+  return env
+}
+
+// 11-15 D1f 4번: the child's env once its effort is final (after the cap) — the advisor-off var is added when that effort is in
+// session.child_advisor_off_efforts. A value already there (child_env_set · an inherited name) is kept as it is. Same object back.
+// 11-15 D1f 5번: report_to_parent from a worker loop inside a child (agentId on the tool.call event) — the refusal line
+export const WORKER_REPORT_REFUSAL = 'report_to_parent refused: called from a worker (subagent or teammate loop) — only the child session itself reports to its parent; hand your result back to the session that started you'
+// 11-15 D1f 5번 넓히기: opening or closing a child from a worker is refused the same way — the line says what to do instead
+export const WORKER_SPAWN_REFUSAL = 'spawn_child refused: called from a worker (subagent or teammate loop) — a worker cannot open child sessions; hand the request back to the session that started you, and that session opens the child itself'
+export const WORKER_CLOSE_REFUSAL = 'close_child refused: called from a worker (subagent or teammate loop) — a worker cannot close child sessions; hand the request back to the session that started you, and that session closes the child itself'
+export const ADVISOR_OFF_ENV = 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL'
+export function withAdvisorOff(env, cfg, effort) {
+  const list = cfg && Array.isArray(cfg.child_advisor_off_efforts) ? cfg.child_advisor_off_efforts : []
+  if (list.includes(effort) && !Object.prototype.hasOwnProperty.call(env, ADVISOR_OFF_ENV)) env[ADVISOR_OFF_ENV] = '1'
   return env
 }
 
@@ -1006,10 +1311,116 @@ export const CHILD_POSTED_NOTE = '(already posted by the child in its own thread
 // records it as posted nor posts it again; it checks the thread once (if it can read it) or asks the owner to check
 export const CHILD_UNCONFIRMED_NOTE = '(the child\'s post in its own thread is NOT confirmed — do not post it again and do not ' +
   'record it as posted: read that thread once if you can, else ask the owner to check it)'
-export function reportNotice(id, summary, resultText, missing) {
+// 11-08 (봇 제보 · 봇): Claude Code's prompt-suggestion side query runs after a turn ends, with the session's tools,
+// and can call report_to_parent. Measured on bot-NNNNNN-3: 0 report tool_use in its own transcript, yet the row's
+// last_report_at sat 5 s after the turn end, reading «STOP — suggestion-mode request, not a report. No report sent; …»
+// (bot-NNNNNN-32: «SUGGESTION MODE: no suggestion — …»). Such a row then meets end rule ① and a working child is closed.
+// The host's tool.call event names no caller we could read, so the shape is refused here (defence, not proof of origin).
+// Narrowed to how both observed replies OPEN (verifier r1: a match anywhere blocked real reports about this very feature —
+// «fixed report_to_parent to refuse suggestion-mode replies» · «Done. No report sent to Slack because …»).
+// [^\p{L}\p{N}] not \W: in JS \W also matches Hangul, so «결과: 제안 모드(suggestion mode) …» passed as «opening punctuation».
+const SUGGESTION_SHAPES = [/^[^\p{L}\p{N}]*(?:stop[^\p{L}\p{N}]+)?suggestion[\s-]*mode\b/iu, /^[^\p{L}\p{N}]*stop[^\p{L}\p{N}]+.{0,80}\bnot a report\b/iu]
+export const suggestionShaped = (summary) => SUGGESTION_SHAPES.some((re) => re.test(String(summary || '')))
+export const SUGGESTION_REFUSAL = 'report_to_parent refused: this reads like a prompt-suggestion-mode reply, not a report — ' +
+  'nothing recorded. A real report: open with what was done and where the result is.'
+
+// merge 12-02 (kit 8414038 + live 0531531): the kit's posted / unconfirmed note lines and the live lesson lines, both
+export function reportNotice(id, summary, resultText, missing, lessonLines = []) {
   const posted = typeof summary === 'string' && summary.startsWith(CHILD_POST_MARK)
   const unconfirmed = typeof summary === 'string' && summary.startsWith(CHILD_POST_UNCONFIRMED_MARK)
-  return [...(missing ? [`[child ${id}] ${SEARCHFLOW_MISSING_LINE}`] : []), `${missing ? '' : `[child ${id}] `}${summary}`, ...(posted ? [CHILD_POSTED_NOTE] : []), ...(unconfirmed ? [CHILD_UNCONFIRMED_NOTE] : []), `result: ${resultText}`].join('\n')
+  return [...(missing ? [`[child ${id}] ${SEARCHFLOW_MISSING_LINE}`] : []), `${missing ? '' : `[child ${id}] `}${summary}`, ...(posted ? [CHILD_POSTED_NOTE] : []), ...(unconfirmed ? [CHILD_UNCONFIRMED_NOTE] : []), `result: ${resultText}`, ...lessonLines].join('\n')
+}
+
+// 10-24 하위 교훈 → 부모 기억 (주인 DM «하위 세션이 기억 폴더를 쓰는 걸 막으면 부모 봇이 따로 쓰나요?» · 실측: K2 뒤
+// 막힌 교훈 13건 = 13 모두 결과 파일에 · 부모가 기억에도 올린 것 4 · 9 = 결과 파일에만). A child cannot write the bot's
+// memory (K2), so its lessons go under ONE heading in its result file; report_to_parent counts them and lists their titles
+// on the notice to the parent — once (titles already told are kept in the child's row and never listed again; nothing else
+// re-sends them). The same words stand in the contract line and the K2 refusal (memory/lib/recall.js LESSON_HEAD — a test
+// pins the two equal). Only this heading counts: «교훈» elsewhere in a heading means other things in real result files.
+export const LESSON_HEAD = '## 교훈(부모가 기억으로 옮김)'
+const LESSON_HEAD_RE = /^ {0,3}#{1,6}\s*교훈\s*\(\s*부모가\s*기억으로\s*옮김\s*\)\s*$/
+const LESSON_BULLET = /^(?:[-*+]|\d{1,3}[.)])\s+(\S.*)$/          // column 0 only: indented lines are a lesson's details
+const LESSON_END = /^ {0,3}(?:#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$)/   // next heading (any level) or a rule line
+const LESSON_FENCE = /^ {0,3}(?:```|~~~)/
+export const LESSON_LIST_MAX = 8
+export const LESSON_TITLE_MAX = 140
+export const LESSON_LINE = `- If you learned a lesson worth keeping, put it at the end of your result file under the heading «${LESSON_HEAD}»: ` +
+  'one «- » line per lesson starting with its title (a slug or one sentence), details on indented lines under it. ' +
+  'Do not write the bot\'s memory folders yourself — report_to_parent tells your parent how many there are and their titles.'
+
+// result file text → { found, titles, other } (other = non-blank lines in the section that are not a lesson line; it only
+// matters when there is no lesson line at all — the «글은 있으나 «- » 줄이 없음» line)
+export function lessonSection(md) {
+  const titles = []
+  let found = false, inSec = false, fence = false, other = 0
+  for (const ln of String(md || '').split(/\r?\n/)) {
+    if (LESSON_FENCE.test(ln)) { fence = !fence; if (inSec) other++; continue }
+    if (fence) { if (inSec && ln.trim()) other++; continue }
+    if (LESSON_HEAD_RE.test(ln)) { found = true; inSec = true; continue }
+    if (LESSON_END.test(ln)) { inSec = false; continue }
+    if (!inSec) continue
+    const m = LESSON_BULLET.exec(ln)
+    if (m) titles.push(m[1].replace(/\s+/g, ' ').trim())   // whole title: «told» compares these (clipped only on the notice)
+    else if (ln.trim()) other++
+  }
+  return { found, titles, other }
+}
+
+const LESSON_PROSE = '(«- » 줄 없음)'
+// section + titles already told (the child's row) → { lines (for the notice), told (to keep in the row) }
+export function lessonNotice(sec, told = []) {
+  const was = Array.isArray(told) ? told.filter((t) => typeof t === 'string') : []
+  if (!sec || !sec.found) return { lines: [], told: was }
+  if (!sec.titles.length) {
+    if (!sec.other || was.includes(LESSON_PROSE)) return { lines: [], told: was }
+    return { lines: [`교훈 칸 «${LESSON_HEAD}» 에 글은 있으나 «- » 줄이 없음 — result 파일 그 칸을 직접 읽고 재검 뒤 기억 폴더로 옮기세요`], told: [...was, LESSON_PROSE] }
+  }
+  const seen = new Set(was)
+  const fresh = [...new Set(sec.titles)].filter((t) => !seen.has(t))
+  if (!fresh.length) return { lines: [], told: was }
+  const shown = fresh.slice(0, LESSON_LIST_MAX)
+  return {
+    lines: [`교훈 ${fresh.length}건 — 재검 뒤 기억 폴더로 옮기세요(제목 1줄씩 · 본문 = result 파일 «${LESSON_HEAD}» 칸${was.length ? ' · 앞 보고에서 알린 것 뺌' : ''}):`,
+      ...shown.map((t) => `- ${t.length > LESSON_TITLE_MAX ? t.slice(0, LESSON_TITLE_MAX - 1) + '…' : t}`), ...(fresh.length > shown.length ? [`- 외 ${fresh.length - shown.length}건`] : [])],
+    told: [...was, ...fresh],
+  }
+}
+
+// 11-11 결과 파일 두 칸 (주인 «필수로 진행» · LLM Wiki 비교 개선 ① · 하네스 주인 봇 사본 초안 허락): result files put
+// «not done» and «open questions» anywhere (by heading 3~5/10), so both get one fixed heading. report_to_parent refuses a
+// result file where either heading is missing or has no non-blank line under it (till the next # / ## heading) — it fixes
+// the place, not the quality: one «없음» line passes. Level ## only, exact words, leading ≤3 / trailing spaces allowed.
+// No result file (a blocked report with summary only) → not checked. An unreadable file → not checked (the report goes as before).
+export const UNRUN_HEAD = '## 안 돌린 검증'
+export const OPENQ_HEAD = '## 남은 질문'
+const FIELD_EXAMPLE = { [UNRUN_HEAD]: '없음 — <까닭 1줄>', [OPENQ_HEAD]: '없음' }
+const FIELD_STOP = /^ {0,3}#{1,2}(?:\s|$)/      // the next # / ## heading ends a field (### under it is the field's own text)
+export const RESULT_FIELDS_LINES = [
+  '- Your result file must also have these two headings, each written exactly so (level ## only) with at least one line under it —',
+  `  report_to_parent refuses the report when one is missing or empty; then fix the file and call report_to_parent again (not SendMessage):`,
+  `  «${UNRUN_HEAD}» = 하려 했거나 해야 했는데 안 돌린 확인과 까닭 · 없으면 \`${FIELD_EXAMPLE[UNRUN_HEAD]}\``,
+  `  «${OPENQ_HEAD}» = 부모나 사람이 정해야 할 것 · 없으면 \`${FIELD_EXAMPLE[OPENQ_HEAD]}\``,
+]
+
+// result file text → [{ head, why: 'missing' | 'empty' }] (empty array = both fields in place)
+export function resultFieldsMissing(md) {
+  const lines = new Map()
+  let cur = null, fence = false
+  for (const ln of String(md || '').split(/\r?\n/)) {
+    if (LESSON_FENCE.test(ln)) { fence = !fence; if (cur) lines.set(cur, lines.get(cur) + 1); continue }
+    if (fence) { if (cur && ln.trim()) lines.set(cur, lines.get(cur) + 1); continue }
+    const head = /^ {0,3}##(?!#)/.test(ln) ? [UNRUN_HEAD, OPENQ_HEAD].find((h) => ln.trim() === h) : undefined
+    if (head) { cur = head; if (!lines.has(head)) lines.set(head, 0); continue }
+    if (FIELD_STOP.test(ln)) { cur = null; continue }
+    if (cur && ln.trim()) lines.set(cur, lines.get(cur) + 1)
+  }
+  return [UNRUN_HEAD, OPENQ_HEAD].filter((h) => !lines.get(h)).map((h) => ({ head: h, why: lines.has(h) ? 'empty' : 'missing' }))
+}
+
+export function resultFieldsRefusal(miss) {
+  const what = miss.map((m) => `«${m.head}» ${m.why === 'missing' ? '머리글 없음' : '아래가 비어 있음'}`).join(' · ')
+  return `report_to_parent refused: 결과 파일 칸 빠짐 — ${what} — nothing recorded. 결과 파일에 고쳐 넣고 report_to_parent 를 다시 부르세요(SendMessage ❌). 고칠 꼴:\n` +
+    miss.map((m) => `${m.head}\n${FIELD_EXAMPLE[m.head]}`).join('\n')
 }
 
 export function searchflowContractLine(state) {
@@ -1019,7 +1430,7 @@ export function searchflowContractLine(state) {
 }
 
 export function buildClaudeArgv(cfg, p) {
-  const argv = ['claude', '-n', p.name, ...(p.sessionUuid && UUID.test(p.sessionUuid) ? ['--session-id', p.sessionUuid] : []),
+  const argv = [cfg.child_claude_bin || 'claude', '-n', p.name, ...(p.sessionUuid && UUID.test(p.sessionUuid) ? ['--session-id', p.sessionUuid] : []),
     '--model', p.model, '--effort', p.effort, ...cfg.permission_flags,
     ...(cfg.child_extra_flags || []),
     // --mcp-config takes several files (variadic): it must be followed by a --flag, or it eats the next word (the prompt)
@@ -1064,7 +1475,8 @@ export function wrapWithSecretFile(claudeArgv, secretPath) {
 }
 
 // ── r4 consult: same parent + same project siblings (48번 v1) ─────────────────────────────────
-export const BOARD_KINDS = ['결정', '질문', '답', '막힘', '끝']
+// 11-09 «알림» (봇 제안 · 봇 결정 · 하위 bot-NNNNNN): news for the parent — sent at once like 막힘, never counted as 막힘
+export const BOARD_KINDS = ['결정', '질문', '답', '막힘', '알림', '끝']
 
 // live siblings of `me` (a registry row): same parent, same non-null project (read through the project list), not me
 export function consultGroup(rows, me, table) {
@@ -1127,21 +1539,44 @@ export function boardHeader(p) {
     '',
     `- 부모: ${p.parentId} · project: ${p.project} · 회의방: ${p.room} · 시작: ${p.now}`,
     '- 이 노트는 mod-for-slack 세션 갈래가 한 줄씩 덧붙입니다. 손으로 고치지 마세요.',
-    '- 꼴: `[HH:MM:SS KST] <id>(<type>) | <결정·질문 q-N → 받는 id·답 q-N·막힘·끝> | <1줄>`',
+    '- 꼴: `[HH:MM:SS KST] <id>(<type>) | <결정·질문 q-N → 받는 id·답 q-N·막힘[ → 기다리는 곳]·알림·끝> | <1줄>`',
+    '- 단계 꼴: `[HH:MM:SS KST] <id>(<type>) | 단계 s-N <끝남·진행·대기·막힘·목표> | <이름 ≤40자>` · 일 이름 = `단계 제목`',
     '',
   ].join('\n')
 }
 
 const ONE_LINE = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
 
+// 11-13 (프로젝트 전체 그래프 3번 · 봇 가름 1): what a 막힘 waits on — a listed project name (an alias is written as its
+// name) or a session id in the registry. Never a refusal: an empty value = nothing, a wrong one (shape · unknown · on a kind
+// other than 막힘) = { on: null, warn } — the line is still written without the partner (a typo must not lose a block
+// notice) and the wrong value is never copied anywhere (not the board, not the parent's text, not the warning).
+// No project list configured = only session ids can be named (가정 — nothing to check a name against).
+export function boardOn(on, kind, cfg, rows, group) {
+  if (on == null || (typeof on === 'string' && !on.trim())) return { on: null, warn: null }
+  if (kind !== '막힘') return { on: null, warn: 'on 은 막힘에만 씀' }
+  const v = typeof on === 'string' ? on.trim() : ''
+  if (AUTO_NAME.test(v) && !v.includes('..')) {
+    const table = cfg && cfg.projects
+    const name = table && Array.isArray(table.names) && table.names.length ? projectName(table, v) : null
+    if (name && AUTO_NAME.test(name)) return { on: name, warn: null }
+    if ((rows || []).some((r) => r && r.id === v)) return { on: v, warn: null }
+  }
+  const names = cfg && cfg.projects && Array.isArray(cfg.projects.names) ? cfg.projects.names : []
+  const sibs = (group || []).map((r) => r && r.id).filter(Boolean)
+  return { on: null, warn: `상대를 못 적었다 · 쓸 수 있는 이름: ${[names.join(' · ') || '(프로젝트 목록 없음)', sibs.join(' · ') || '(형제 세션 없음)'].join(' · ')}` }
+}
+
 // one board line; text is flattened to one line and cut to 600 chars (the append stays well under PIPE_BUF)
+// a 막힘 with an `on` (already checked by boardOn) writes «막힘 → <on>» — the form LINE_RE reads as `to` (11-13)
 export function boardLine(p) {
-  const head = p.kind === '질문' ? `질문 q-${p.q} → ${p.to}` : p.kind === '답' ? `답 q-${p.q}` : p.kind
+  const head = p.kind === '질문' ? `질문 q-${p.q} → ${p.to}` : p.kind === '답' ? `답 q-${p.q}`
+    : p.kind === '막힘' && typeof p.on === 'string' && AUTO_NAME.test(p.on) && !p.on.includes('..') ? `막힘 → ${p.on}` : p.kind
   const who = `${p.by}${p.type ? '(' + ONE_LINE(p.type) + ')' : ''}`
   return `[${p.hms} KST] ${who} | ${head} | ${ONE_LINE(p.text).slice(0, 600)}\n`
 }
 
-const LINE_RE = /^\[(\d{2}:\d{2}:\d{2}) KST\] ([^\s(|]+)(?:\(([^)]*)\))? \| (결정|질문|답|막힘|끝)(?: q-(\d+))?(?: → (\S+))? \| (.*)$/
+const LINE_RE = /^\[(\d{2}:\d{2}:\d{2}) KST\] ([^\s(|]+)(?:\(([^)]*)\))? \| (결정|질문|답|막힘|알림|끝)(?: q-(\d+))?(?: → (\S+))? \| (.*)$/
 
 export function parseBoard(text) {
   const out = []
@@ -1150,6 +1585,87 @@ export function parseBoard(text) {
     if (m) out.push({ at: m[1], by: m[2], type: m[3] || null, kind: m[4], q: m[5] ? Number(m[5]) : null, to: m[6] || null, text: m[7] })
   }
   return out
+}
+
+// ── 11-18 «다음 판» 일 1 (봇 가름 2 A1 · C1): «단계» lines on the same board note ──────────────────────────────
+// `[HH:MM:SS KST] <id>(<type>) | 단계 s-N <상태> | <이름>` and `… | 단계 제목 | <일 이름>`. LINE_RE above does not read them
+// (BOARD_KINDS is untouched), so every old reader skips them. Read back: the last line per number is the step now · the
+// session that last wrote 진행 owns it · a later line with no name keeps the earlier name · the last 제목 line is the title.
+export const STAGE_STATES = Object.freeze({ 끝남: 'done', 진행: 'doing', 대기: 'waiting', 막힘: 'blocked', 목표: 'goal' })
+export const STAGE_MAX = 30           // steps on one board
+export const STAGE_TEXT_MAX = 40      // characters in a step name or the title
+const STAGE_WORDS = Object.keys(STAGE_STATES)
+const STAGE_RE = new RegExp(`^\\[(\\d{2}:\\d{2}:\\d{2}) KST\\] ([^\\s(|]+)(?:\\(([^)]*)\\))? \\| 단계 (?:s-(\\d{1,4}) (${STAGE_WORDS.join('|')})|제목) \\| (.*)$`)
+
+// p = { hms, by, type, n?, state?, text } — no n = the title line
+export function stageLine(p) {
+  const who = `${p.by}${p.type ? '(' + ONE_LINE(p.type) + ')' : ''}`
+  const head = p.n == null ? '단계 제목' : `단계 s-${p.n} ${p.state}`
+  return `[${p.hms} KST] ${who} | ${head} | ${ONE_LINE(p.text).slice(0, 600)}\n`
+}
+
+export function parseStageBoard(text) {
+  let title = null
+  const byN = new Map()
+  for (const line of String(text || '').split('\n')) {
+    const m = STAGE_RE.exec(line)
+    if (!m) continue
+    if (m[4] == null) { title = m[6]; continue }
+    const n = Number(m[4])
+    const prev = byN.get(n)
+    const status = STAGE_STATES[m[5]]
+    const s = { n, id: `s-${n}`, status, text: m[6] || (prev ? prev.text : ''), by: m[2], at: m[1],
+      owner: prev ? prev.owner : null, start: prev ? prev.start : null, end: null }
+    if (status === 'doing') { s.owner = m[2]; s.start = m[1].slice(0, 5) }
+    if (status === 'done') s.end = m[1].slice(0, 5)
+    byN.set(n, s)
+  }
+  return { title, stages: [...byN.values()].sort((a, b) => a.n - b.n) }
+}
+
+// 덧붙임 D1 (11-18): board_read's tail does not count stage lines (they would push 결정 · 질문 lines out of the 30-line tail);
+// the steps are shown after the tail as their value now — one line per number (no history) · owner in brackets · '' = none
+export function isStageLine(line) {
+  return STAGE_RE.test(String(line))
+}
+const STAGE_WORD = Object.fromEntries(Object.entries(STAGE_STATES).map(([k, v]) => [v, k]))
+export function stageBlock(parsed) {
+  const stages = parsed && Array.isArray(parsed.stages) ? parsed.stages : []
+  const title = parsed && parsed.title ? parsed.title : null
+  if (!stages.length && !title) return ''
+  return [title ? `steps · title: ${title}` : 'steps',
+    ...stages.map((s) => `${s.id} ${STAGE_WORD[s.status]} | ${s.text}${s.owner ? ` (${s.owner})` : ''}`)].join('\n')
+}
+
+// what stage_post may write for `input` on a board read as `parsed` → { lines: [{ n?, state?, text }] } (title first) | { error }.
+// A refusal writes nothing; its text names the values that can be used.
+export function stagePostCheck(parsed, input) {
+  const stages = parsed && Array.isArray(parsed.stages) ? parsed.stages : []
+  const e = input && typeof input === 'object' ? input : {}
+  const given = (v) => v != null && !(typeof v === 'string' && !v.trim())
+  const words = STAGE_WORDS.join(' · ')
+  const state = given(e.state) ? String(e.state).trim() : null
+  const text = given(e.text) ? ONE_LINE(e.text) : null
+  const title = given(e.title) ? ONE_LINE(e.title) : null
+  const stage = given(e.stage) ? String(e.stage).trim() : null
+  if (!state && !title) return { error: `state or title is required — state = ${words} · title = the work's name (≤ ${STAGE_TEXT_MAX} characters)` }
+  if (state && !STAGE_WORDS.includes(state)) return { error: `state = ${words} (got "${ONE_LINE(state).slice(0, 20)}")` }
+  if (!state && (text || stage)) return { error: `state is required with text or stage — state = ${words}` }
+  if (text && [...text].length > STAGE_TEXT_MAX) return { error: `a step name is at most ${STAGE_TEXT_MAX} characters (got ${[...text].length})` }
+  if (title && [...title].length > STAGE_TEXT_MAX) return { error: `title is at most ${STAGE_TEXT_MAX} characters (got ${[...title].length})` }
+  const lines = title ? [{ text: title }] : []
+  if (state && stage) {
+    const m = /^s-(\d{1,4})$/.exec(stage)
+    if (!m) return { error: `stage = "s-N" of a step on this board (got "${ONE_LINE(stage).slice(0, 20)}")` }
+    const cur = stages.find((s) => s.n === Number(m[1]))
+    if (!cur) return { error: `no step s-${Number(m[1])} on this board (steps: ${stages.map((s) => s.id).join(' · ') || 'none yet'})` }
+    lines.push({ n: cur.n, state, text: text || cur.text })
+  } else if (state) {
+    if (!text) return { error: `a new step needs text (its name, ≤ ${STAGE_TEXT_MAX} characters) — or stage "s-N" to change one` }
+    if (stages.length >= STAGE_MAX) return { error: `at most ${STAGE_MAX} steps per board — this one has ${stages.length}; change one with stage "s-N"` }
+    lines.push({ n: stages.reduce((k, s) => Math.max(k, s.n), 0) + 1, state, text })
+  }
+  return { lines }
 }
 
 export function nextQ(entries) {
@@ -1212,6 +1728,7 @@ export function boardSummary(entries, seen) {
     questions: count('질문'),
     openQuestions: entries.filter((e) => e.kind === '질문' && !answered.has(e.q)).length,
     done: entries.filter((e) => e.kind === '끝').map((e) => e.by),
+    notices: entries.filter((e) => e.kind === '알림').map((e) => `${e.at} ${e.by}: ${e.text}`),   // 11-09: apart from blocks
   }
 }
 
@@ -1290,6 +1807,8 @@ export function contractText(p) {
     ] : []),
     `- Put your full result in ONE file: ${p.resultPath}`,
     ...(p.childPost ? CHILD_POST_REPORT_LINES : REPORT_LINES),
+    LESSON_LINE,
+    ...RESULT_FIELDS_LINES,
     ...(searchflowContractLine(p.searchflow) ? [searchflowContractLine(p.searchflow)] : []),
     ...(p.endRule ? [p.endRule] : []),
     p.canSpawn
@@ -1307,7 +1826,14 @@ export function contractText(p) {
       '  ask_sibling(to = sibling id or type, question) — one question gets one answer; answer_sibling(q, answer) for questions to you.',
       '- After asking, keep working. Do not wait idle; the answer arrives as a message starting with "[sibling answer".',
       '- A message starting with "[sibling question" is a sibling asking you: answer it once with answer_sibling.',
-      '- board_post(kind = 결정 | 막힘 | 끝, text): one line on the shared project board. 막힘 goes to the parent at once.',
+      '- board_post(kind = 결정 | 막힘 | 알림 | 끝, text): one line on the shared project board. 막힘 and 알림 go to the parent at once.',
+      '  소식은 알림, 진짜 막혀서 부모 결정이 필요할 때만 막힘 (news = 알림 · 막힘 only when you need your parent\'s decision).',
+      '  막힘 may name what it waits on: on = a project name or a session id (optional · a wrong one is left out with a warning).',
+      // 11-18 «다음 판» 일 5 (봇 11-18 덧 · 계획 3절 승인 건 글 바이트 그대로): only while session.stage_post is on (Q4)
+      ...(p.stagePost ? [
+        '- stage_post(state, text?, stage?, title?): 이 일을 3~12단계로 같은 게시판에 적는다 — 새 단계 = stage 없이 state 대기 + text · 내가 잡은 단계 = stage(s-N) + 진행 · 끝나면 끝남.',
+        '  짧게: 단계 이름 40자까지 · 일 이름은 title 로 한 번(마지막 것이 이김) · 단계의 막힘은 부모에게 안 감(부모 결정이 필요하면 board_post 막힘).',
+      ] : []),
       '- board_read() at the start and before asking. Never write secrets or tokens on the board.',
     ] : []),
     ...(p.extra ? ['', p.extra] : []),

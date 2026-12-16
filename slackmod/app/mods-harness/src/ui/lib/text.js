@@ -170,8 +170,8 @@ export const PANE_INK = {
   divider: c256(209), // 가운데 ║ · ▣
   dividerSoft: c256(173),
   cursor: c256(81), // 나무 ▷
-  green: c256(77), // ○ 쉼 · ✓ · ▲ · ► · active
-  blue: c256(75), // ● 작업 중
+  green: c256(77), // ● 작업 중(11-13 일 9 · 웹과 같게) · ✓ · ▲ · ► · active
+  blue: c256(75), // ◆ 그래프 끝남 (11-13 일 9: ● 작업 중은 초록 · ○ 쉼은 sub 로 옮김)
   yellow: c256(221), // ◎ 대기 · 안 실림 · 예비 0
   red: c256(203), // × 응답 없음 · ✕ · 막힘
   cyan: c256(80), // ❖ 나무 · ◆ TeamClaude · 소제목 · 공유 기억 · 결정

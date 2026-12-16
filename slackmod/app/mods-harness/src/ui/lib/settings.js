@@ -25,6 +25,9 @@
 //   ui.slack_channels   { 채널 id: 이름 } 하위 세션 줄 밑 «#이름 · 스레드 머리글» 의 이름표 (r2 · 기본 = 아래 6개, 설정이 덮음)
 //   ui.tree_style       칸 나무의 계층 표시 안 A·B·C·D·E 한 글자 (r2 B · tree.js TREE_STYLES · 기본 B = 부모 가정, 주인 선택 뒤
 //                       바뀜) · 모르는 값 = B + 경고 1줄(treeStyleWarn) · 설정 + 세션 재시작으로 바뀜(다시 짓기 없음)
+//   ui.subagent_reap_min 이 세션 서브가 마지막 턴을 끝낸 지 이 분이 지나도 «대기»면 — 2분 시한에 뒤로 넘어간 셸에 매달린
+//                       것 = TaskStop(셸도 같이 꺼짐 · 세션 규칙이 TaskStop 을 이미 허락할 때만) · 그 밖 = 알림만 (기본 30 ·
+//                       0 = 끔 · 최대 1440 · 10-24 봇 하위 세션 · agents.js reapDue)
 //   session.registry_dir 세션 갈래 등록부 폴더 (읽기만 · 기본 $HOME/.mods-harness/registry.d)
 //   session.projects   { 이름: [별칭, 접두-*] } 프로젝트 목록 — 나무·◈ 줄 묶음을 이 목록으로 읽음(등록부 파일은 안 고침 · 10-18)
 //   session.child_close_after_report_min · child_idle_alert_min · child_idle_end_min  하위 줄 «남은 시간 또는 끝난 이유»
@@ -35,6 +38,7 @@ import { memoryRules } from './memory.js'
 import { DEFAULT_STALE_MIN, DEFAULT_KEEP_ENDED_MIN, TREE_STYLES, DEFAULT_TREE_STYLE } from './tree.js'
 import { sessionConfig, liveDirOf, hiddenProjectsPath } from '../../session/core.js'
 import { botDisplayMap } from './display.js'
+import { REAP_DEFAULT_MIN } from './agents.js'
 
 function obj(v) {
   return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
@@ -112,9 +116,11 @@ export function uiSettings(raw, home) {
     about: aboutText(ui.about),
     registryDir: path(session.registry_dir, '$HOME/.mods-harness/registry.d'),
     liveDir: liveDirOf(r, home),   // one rule with the session lane's end-rule clock (core.js liveDirOf)
+    stateDir: sessionConfig(r, home).state_dir, // 10-26 도구 점검표: <state_dir>/toolcheck/<id>.json (core.js sessionConfig)
     launchAgentsDir: path(ui.launch_agents_dir, '$HOME/Library/LaunchAgents'),
     staleMs: minutes(ui.stale_min, DEFAULT_STALE_MIN, 1, 1440) * 60000,
     keepEndedMs: minutes(ui.keep_ended_min, DEFAULT_KEEP_ENDED_MIN, 0, 10080) * 60000,
+    reapMs: minutes(ui.subagent_reap_min, REAP_DEFAULT_MIN, 0, 1440) * 60000, // 10-24 끝난 서브 닫기 (agents.js reapDue)
     memoryRules: memoryRules(ui.memory_tools),
     cronGroups: Array.isArray(ui.cron_groups) ? ui.cron_groups : [],
     cronPin: cronPin(ui.cron_pin),
@@ -127,6 +133,8 @@ export function uiSettings(raw, home) {
     treeStyle: treeStyle(ui.tree_style).style,
     treeStyleWarn: treeStyle(ui.tree_style).warn,
     botDisplay: botDisplayMap(ui.bot_display),
+    // 11-13 그래프 3번 일 8: 오른쪽 칸 그래프 기호 — 정확히 "ascii" 일 때만 글자 판(# > - X ! * ^) · 그 밖 = 기본(◆ ◐ ◇ ■ ◉ ★ ▲ ◷)
+    graphGlyphs: ui.graph_glyphs === 'ascii' ? 'ascii' : 'basic',
   }
 }
 

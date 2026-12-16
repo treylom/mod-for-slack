@@ -7,9 +7,10 @@
 // Loader rules: one hook per event per matcher — prompt.submit is held unfiltered by the session lane and with
 // {text:/[\s\S]*/} by the hooks-port prompt lane, so this lane uses {text:/[\s\S]+/}.
 import { dmThreadOf, replyThreadKey, takeProjectLine, parseStore, putBinding, projectArgv, formatProjectBlock, parseProjectOut } from './lib/project.js'
+import { handoffSettings, handoffEvent, eventFileName } from './lib/handoff.js'
 import { describeTool, toolKey } from './lib/describe.js'
 import { memorySettings, toolPrefix, recallToolNames, RECALL_TOOL, buildQuery, cleanQuery, newTaskMoment, markSeen, recallItems, mergeTop, convoArgv, convoItems, formatRecall, nudgeLine, hasSpawnTool, fsWriteRefusal, guardArgv, guardVerdict, fetchRefusal, fetchArgv, fetchVerdict, slackTsFromMs, feedbackArgv, feedbackNotes, childRule, threadFirst, threadTagOf, CHILD_WRITE_TOOLS, rootOf, childWriteLine, toolWritePath, childTargetVerdict, memoryBashVerdict } from './lib/recall.js'
-// Same two lines in the four lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
+// Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 let optInAnchor
 async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
 // Pilot pin (봇 재검 10-18 · 봇 ②): with same-name copies only the first copy's hooks run. A launcher that sets
@@ -55,6 +56,8 @@ async function childGuardOn($) {
 // 구미호 공식 꼴 (10-24 · lib/kumiho.js) — its own import lines here, apart from the shared import block above
 import { isKumihoKey } from './lib/describe.js'
 import { kumihoSettings, termList, KUMIHO_WRITE_TOOL, KUMIHO_UPFRONT, kumihoToolOf, reflectArgs, reflectVerdict, refusal, otherWriteLine, CHILD_KUMIHO_LINE, SUBAGENT_KUMIHO_LINE, KUMIHO_OFF_LINE, sessionRequired, kstDay, kumihoLine, kumihoMoment, issuedSessionIds, sessionIdVerdict, SESSION_ID_FIX } from './lib/kumiho.js'
+// 행동 순간 관문 (안 D · memory-recall-design-1030 · 주인 11-01 7번 «가») — its own import line (lib/moment.js)
+import { momentSettings, gateOff, turnOf, momentOf, gateVerdict, gateLine, isMemoryRead, GATE_TOOLS } from './lib/moment.js'
 
 const PLUGIN = 'mod-for-slack'
 const CACHE_MS = 30000
@@ -104,6 +107,7 @@ async function loadSettings($) {
   // (재검 F7 · the await on the blockTermsFile read was a window)
   const built = memorySettings(raw, home)
   built.kumiho = await kumihoLoad($, raw, home)
+  built.moments = momentSettings(raw)
   cached = built; cachedAt = t
   return cached
 }
@@ -203,6 +207,11 @@ let kumihoRun = { day: '', used: 0, passed: 0, denied: 0, last: '' }
 // the server-issued reflect session ids of THIS conversation (reset at start and /clear) · unknown = an answer we could not read
 let kSess = { issued: new Set(), unknown: false }
 export function kumihoStats() { return { ...kumihoRun, sessions: kSess.issued.size, sessionsUnknown: kSess.unknown } }
+// 행동 순간 관문: this turn (opened by prompt.submit · its memory-read count) · the (moment, thread) keys already stopped once
+let mTurn = { n: 0, key: '', channel: '', owner: false, recalls: 0 }
+let mSeen = new Set()
+let mRun = { checks: 0, denied: 0, passed: 0, off: 0, last: '' }
+export function momentStats() { return { ...mRun, recalls: mTurn.recalls, seen: mSeen.size } }
 // → the reminder's turn ({ moment, ownerMsg, ownerTurn }) or null; marks this prompt's threads seen for the reminder.
 function kumihoTurn(text, owners) {
   const t = kumihoMoment(text, kSeen, kFresh, owners)
@@ -320,6 +329,55 @@ export function registerReplyStrip(on, options) {
   }).catch(async ($, e, next) => (next.called ? next(e) : next(e)))
 }
 
+// ── 하위 넘기기 판정 기록(lib/handoff.js) — own config read (memory.handoff_judge) + the owner list recall already parses ──
+let hSeen = new Set()
+let hRun = { at: 0, written: 0, skipped: 0, failed: 0, last: '' }
+let hCached = null
+let hCachedAt = -1
+export function handoffStats() { return { ...hRun, seen: hSeen.size } }
+const HANDOFF_CAP_MS = 300
+// a promise cut at ms: past the cap the hook goes on (the late write may still land — the worker dedups by event id)
+function capped($, p, ms) {
+  return new Promise(resolve => {
+    let timer = null
+    try { timer = $.clock.after(ms, () => { hRun.failed++; hRun.last = 'cap ' + ms + 'ms'; resolve(false) }) } catch (err) { timer = null }
+    Promise.resolve(p).then(() => resolve(true), () => { hRun.failed++; resolve(false) })
+      .finally(() => { try { if (timer) timer.cancel() } catch (err) { /* fired */ } })
+  })
+}
+async function handoffLoad($) {
+  const t = await nowMs($)
+  if (hCached && t && hCachedAt >= 0 && t - hCachedAt < CACHE_MS) return hCached
+  const home = (await $.env.get('HOME')) || ''
+  let path = (await $.env.get('MODS_HARNESS_CONFIG')) || ''
+  if (!path) path = $.plugin.root + '/config/local.config.json'
+  let raw = null
+  try { if (await $.fs.exists(path)) raw = JSON.parse(await $.fs.read(path, 'text')) } catch (err) { raw = null }
+  hCached = { ...handoffSettings(raw, home), owners: memorySettings(raw, home).recall.owners }; hCachedAt = t
+  return hCached
+}
+// Runs after the hook has returned (not awaited): the tool list, then one event file (.part → mv, the worker skips
+// a fresh .part). Every skip is a named debug line; a failure is counted and never reaches the prompt.
+async function handoffFire($, text, moment, h) {
+  const ctx = { bot: await $.env.get('MODS_HARNESS_BOT'), sessionId: await $.session.id(), atMs: await nowMs($) }
+  const got = handoffEvent(text, moment, h.owners, ctx, h)     // pure first: a bot's or a stranger's post costs no tool list
+  if (!got.event) { hRun.skipped++; hRun.last = got.skip; debugLog($, '하위 판정 기록: 안 씀 — ' + got.skip); return }
+  let names = []
+  try { names = (await $.tool.list()).map(t => t.name) } catch (err) { names = [] }
+  if (!hasSpawnTool(names)) { hRun.skipped++; hRun.last = 'no-spawn-tool'; debugLog($, '하위 판정 기록: 안 씀 — no-spawn-tool'); return }
+  const path = h.inbox + '/' + eventFileName(got.event)
+  try {
+    await $.fs.write(path + '.part', JSON.stringify(got.event))
+    const r = await $.process.run(['mv', '-f', path + '.part', path], { timeoutMs: 3000 })
+    if (r && typeof r.exitCode === 'number' && r.exitCode !== 0) throw new Error('mv exit ' + r.exitCode)
+    hRun.written++; hRun.at = ctx.atMs; hRun.last = 'written'
+    debugLog($, '하위 판정 기록: 사건 1건 → ' + eventFileName(got.event))
+  } catch (err) {
+    hRun.failed++; hRun.last = 'write: ' + String((err && err.message) || err).slice(0, 120)
+    debugLog($, '하위 판정 기록: 쓰기 실패 — ' + hRun.last)
+  }
+}
+
 export function register(on, options) {
   optInAnchor = undefined; pinAnchor = undefined; depthAnchor = undefined
   guardRun = { at: 0, checks: 0, denied: 0, last: '' }
@@ -330,9 +388,12 @@ export function register(on, options) {
   last = { at: 0, state: 'none', conversations: 0, facts: 0, chars: 0, ms: 0, error: '' }
   seenThreads = new Set(); fresh = true
   kSeen = new Set(); kFresh = true; kumihoRun = { day: '', used: 0, passed: 0, denied: 0, last: '' }; kSess = { issued: new Set(), unknown: false }
+  mTurn = { n: 0, key: '', channel: '', owner: false, recalls: 0 }; mSeen = new Set(); mRun = { checks: 0, denied: 0, passed: 0, off: 0, last: '' }
   on('prompt.submit', { text: /[\s\S]+/ }, async ($, e, next) => {
     if (!(await laneOn($))) return next(e)
     const s = await loadSettings($)
+    // 행동 순간 관문: a new turn — its last message (owner? which channel) and a zero memory-read count
+    mTurn = turnOf(e.text, s.recall.owners, mTurn.n + 1)
     // 구미호 (memory.kumiho · 10-24 공식 꼴): read the moment before anything below marks this prompt's threads seen
     const kTurn = s.kumiho.enabled && s.kumiho.nudge ? kumihoTurn(e.text, s.recall.owners) : null
     if (s.feedback.enabled) {
@@ -395,11 +456,33 @@ export function register(on, options) {
     return add.length ? next({ ...e, context: [...(e.context || []), ...add] }) : next(e)
   }).catch(async ($, e, next) => (next.called ? next(e) : next(e)))
 
+  // 하위 넘기기 판정 기록 1걸음(10-24 주인 «하위 세션에 넘기는 거 정도는 jev(혹은 laya)가» · lib/handoff.js): the owner's
+  // new post / unseen-thread post in a bot's own session (spawn_child present) → one event file in the inbox, NOT awaited —
+  // the judge runs in a worker the inbox wakes (vault judge_pair_handoff.py), this prompt goes on unchanged and undelayed.
+  // Own seen set (recall's mode or switch does not move it) · own matcher · off unless memory.handoff_judge.enabled.
+  hSeen = new Set(); hRun = { at: 0, written: 0, skipped: 0, failed: 0, last: '' }; hCached = null; hCachedAt = -1
+  on('prompt.submit', { text: /<channel\b/ }, async ($, e, next) => {
+    try {
+      if (await laneOn($)) {
+        const h = await handoffLoad($)
+        if (h.enabled) {
+          const got = newTaskMoment(e.text, hSeen, false, [])
+          markSeen(hSeen, got.keys)
+          // awaited but capped: only the local file write + mv (single-digit ms) — a hook that resolved before its write
+          // finished is not proven to keep the write in the real engine (조언 10-24 #1), so the write is inside the hook
+          if (got.moment) await capped($, handoffFire($, e.text, got.moment, h), HANDOFF_CAP_MS)
+        }
+      }
+    } catch (err) { /* never touches the prompt */ }
+    return next(e)
+  }).catch(async ($, e, next) => (next.called ? next(e) : next(e)))
+
   // /clear: the conversation ends and the process goes on under a new id, with no session.start (engine docs) —
   // the next prompt is a fresh start and no thread counts as seen. Own matcher (the session lane holds session.end unfiltered).
   on('session.end', { reason: /^clear$/ }, async ($, e, next) => {
     seenThreads = new Set(); fresh = true
     kSeen = new Set(); kFresh = true; kSess = { issued: new Set(), unknown: false }
+    mSeen = new Set()
     return next(e)
   }).catch(async ($, e, next) => (next.called ? next(e) : next(e)))
 
@@ -465,6 +548,8 @@ export function register(on, options) {
     if (!(await laneOn($))) return next(e)
     const s = await loadSettings($)
     let why = fetchRefusal(e.url, e.init, s.guard.fetchHosts)
+    // 11-15 (주인 «수정까지 함께..»): the engine's own model request (origin engine · tier core, set by the host) skips the resolver process; step 1 above still holds
+    if (!why && next.origin && next.origin.plugin === 'engine' && next.origin.tier === 'core') return next(e)
     // Step 2: the same host by another name (DNS name, alias) — resolved, no connection made. No answer = refuse.
     const argv = why ? null : fetchArgv(s.guard, $.plugin.root + '/src/memory/scripts/fetch_target.py', e.url, e.init)
     if (argv) {
@@ -558,4 +643,32 @@ export function register(on, options) {
     debugLog($, `구미호 쓰기: 통과 · capture ${n}${handshake ? ' · session_required(안 셈)' : ''} · 오늘 ${kumihoRun.used}건`)
     return r
   }).catch(async ($, e, next) => (next.called ? next(e) : { deny: refusal('check-failed', '쓰기 검사가 실패해 막았습니다 — 한 번만 다시') }))
+
+  // 행동 순간 관문 (안 D · DESIGN memory-recall-design-1030 설계 메모 · 주인 11-01 7번 «가»): before ① a 하위 dispatch ② a reply
+  // into the channel of the owner's last message ③ a presend check, a turn with no memory read is stopped once per
+  // (moment, thread). Off unless memory.moments is on for THIS bot (MODS_HARNESS_BOT) and now < memory.moments.until.
+  // The memory reads of the turn are counted here too (same matcher). One debug line per decision — the 48 h count reads it.
+  // A failing check passes the call (fail open: the gate must never block a reply).
+  on('tool.call', { tool: GATE_TOOLS }, async ($, e, next) => {
+    if (!(await laneOn($))) return next(e)
+    if (isMemoryRead(e.tool)) { mTurn.recalls++; return next(e) }
+    const s = await loadSettings($)
+    const mom = momentOf(e.tool, e, mTurn, s.moments)
+    if (!mom) return next(e)
+    mRun.checks++
+    const off = gateOff(s.moments, (await $.env.get('MODS_HARNESS_BOT')) || '', await nowMs($))
+    if (off) { mRun.off++; mRun.last = off; debugLog($, `기억 관문: ${mom.name} · ${off}`); return next(e) }
+    let names = []
+    try { names = (await $.tool.list()).map(t => t.name) } catch (err) { names = [] }
+    const v = gateVerdict(mom, mTurn, mSeen, names.some(isMemoryRead))
+    if (v.decision === 'deny') {
+      markSeen(mSeen, [mom.key])
+      mRun.denied++; mRun.last = 'deny ' + mom.name
+      debugLog($, `기억 관문: ${mom.name} · deny`)
+      return { deny: gateLine(mom.name, names) }
+    }
+    mRun.passed++; mRun.last = 'pass:' + v.why
+    debugLog($, `기억 관문: ${mom.name} · pass:${v.why}`)
+    return next(e)
+  }).catch(async ($, e, next) => next(e))
 }

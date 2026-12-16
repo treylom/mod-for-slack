@@ -3,7 +3,7 @@
 // A pick = { model?, effort? } of this session only, in this process's memory; index.js applies it to the main loop's
 // model requests through turn.step — a subagent's step (agentId) is never touched.
 // Measured first (봇 하위 D4′ 10-20 · engine 2.1.296 · hidden copy · the request bodies a 127.0.0.1 capture server took ·
-// agent-bot/out/mods-model-press-d4-1019/REPORT-D4p-D3.md): a rewritten model goes out as given — a full id as it is, an
+// 내부 작업 폴더): a rewritten model goes out as given — a full id as it is, an
 // alias («haiku») NOT resolved, a made-up id not refused → the picker offers only the ids the engine itself resolved its
 // aliases to (opus · sonnet · haiku · fable, A8b–e) and the 1M form (the engine strips «[1m]» and adds the 1M context beta,
 // A6); an effort left out comes back as the session's (A5) → a pick changes the effort, never removes it; every step comes

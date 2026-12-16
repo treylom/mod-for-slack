@@ -1251,10 +1251,23 @@ def main(argv):
         if old.count(RC_BEGIN) != old.count(RC_END) or old.count(RC_BEGIN) > 1:
             die('rc-merge: the managed block markers in %s are broken — fix by hand' % os.path.basename(rcp), 1)
         outside = pat.sub('', old)
+        # --shadow-ok (install.sh on WSL · 주인 12-12 «윈도우에서는 그냥 만들게»): a same-name alias outside the block does not stop
+        # the install — the block is written at the END of the file so its names win, and each such name is told on stderr (names
+        # only). Without the flag (macOS · plain Linux) it still refuses, as before.
+        shadow_ok = '--shadow-ok' in rest
+        shadowed = []
         for a in arg(rest, '--alias', many=True):
             if re.search(r'(^|\n)\s*alias\s+%s=' % re.escape(a), outside):
-                die('rc-merge: alias «%s» is already defined in %s outside the mod-for-slack block' % (a, os.path.basename(rcp)), 1)
-        if RC_BEGIN in old:
+                if not shadow_ok:
+                    die('rc-merge: alias «%s» is already defined in %s outside the mod-for-slack block' % (a, os.path.basename(rcp)), 1)
+                shadowed.append(a)
+        if shadowed:
+            base = (outside if RC_BEGIN in old else old).rstrip('\n')   # (rstrip: a second run gives the same bytes — «바뀜 0»)
+            new = (base + '\n\n' if base else '') + block
+            for a in shadowed:
+                print('rc-merge: alias «%s» is also defined in %s outside the mod-for-slack block — the block is placed last, so its «%s» is used'
+                      % (a, os.path.basename(rcp), a), file=sys.stderr)
+        elif RC_BEGIN in old:
             new = pat.sub(lambda m: block, old, count=1)
         else:
             new = old + ('' if not old or old.endswith('\n') else '\n') + ('\n' if old else '') + block

@@ -158,19 +158,22 @@ export const recordLine = (o) => JSON.stringify(o) + '\n'
 // 설계 설계 메모 «2단계 상시» → 부모 가름: on falls to shadow while the last 20 routes within 7 days hold 3+ wrong ones (a route
 // bounced by its child or moved by the parent counts once). Computed from the record each time — no sticky state: in shadow
 // nothing is routed, so the wrong ones age out of the 7 days and on comes back by itself.
-export function effectiveMode(records, mode, nowMs) {
+// 11-22 D14 (lib/chanroute.js): `via` picks whose routes are counted — none = the Jev judge's own (records with no via, as
+// before) · 'channel' = the channel route's (via: 'channel'). The two never move each other's mode.
+const viaOk = (r, via) => (via ? r.via === via : !r.via)
+export function effectiveMode(records, mode, nowMs, via) {
   if (mode !== 'on') return { mode, n: 0, bad: 0 }
   const recs = records || []
-  const routes = recs.filter((r) => r.kind === 'judge' && r.acted === 'routed' && r.route && msOf(r.at) != null && nowMs - msOf(r.at) <= JEV_AUTO_DOWN.window_ms && nowMs - msOf(r.at) >= 0)
+  const routes = recs.filter((r) => r.kind === 'judge' && viaOk(r, via) && r.acted === 'routed' && r.route && msOf(r.at) != null && nowMs - msOf(r.at) <= JEV_AUTO_DOWN.window_ms && nowMs - msOf(r.at) >= 0)
     .slice(-JEV_AUTO_DOWN.last_n)
   const ids = new Set(routes.map((r) => r.route))
   const bad = new Set(recs.filter((r) => (r.kind === 'bounce' || r.kind === 'moved') && ids.has(r.route)).map((r) => r.route)).size
   return { mode: bad >= JEV_AUTO_DOWN.max_bad ? 'shadow' : 'on', n: routes.length, bad }
 }
 // the effective mode of the last judge made while the configured mode was on (a configured shadow or off is not an auto change)
-export function lastEffective(records) {
+export function lastEffective(records, via) {
   const recs = records || []
-  for (let i = recs.length - 1; i >= 0; i--) if (recs[i].kind === 'judge' && recs[i].mode === 'on' && recs[i].mode_eff) return recs[i].mode_eff
+  for (let i = recs.length - 1; i >= 0; i--) if (recs[i].kind === 'judge' && viaOk(recs[i], via) && recs[i].mode === 'on' && recs[i].mode_eff) return recs[i].mode_eff
   return null
 }
 // the routed judge record a route id names (null = none)

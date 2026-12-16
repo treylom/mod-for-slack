@@ -1604,8 +1604,10 @@ function approvalsRow() {
   var out = [['open', 'approved', 'consumed', 'rejected', 'withdrawn'].filter(function (k) { return c[k]; }).map(function (k) { return SNm[k] + ' ' + c[k]; }).join(' · ') || '카드 ' + a.length + '장'];
   var op = a.filter(function (x) { return x && x.state === 'open'; });
   if (!op.length) out.push('열린 카드 없음');
-  op.slice(0, 8).forEach(function (x) { out.push('열림 ' + (x.at ? redact(String(x.at)).slice(0, 5) + ' ' : '') + trunc(redact(x.title || ''))); });
-  if (op.length > 8) out.push('열림 ' + (op.length - 8) + '장 더');
+  /* 11-10 열린 카드 줄 = 올린 날짜와 시각(KST) · 요청한 봇 · 기한 — 제목 (서버 칸 at·due = KST ISO · by = 봇 표시 이름 · 꼴이 다르면 그 토막만 뺌) */
+  var whenA = function (iso) { var m = /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || '')); return m ? (+m[1]) + '월 ' + (+m[2]) + '일 ' + m[3] + ':' + m[4] : ''; };
+  op.slice(0, 20).forEach(function (x) { var w = whenA(x.at), d = whenA(x.due), by = x.by ? trunc(redact(String(x.by)), 12) : ''; out.push('열림 ' + [w ? w + ' 올림' : '', by, d ? '기한 ' + d : ''].filter(Boolean).join(' · ') + ' — ' + trunc(redact(x.title || ''), 60)); });
+  if (op.length > 20) out.push('열림 ' + (op.length - 20) + '장 더');
   return out;
 }
 /* 경고 0건 줄 = 노랑 세모 대신 빈 자리(노랑 = 실제 신호만) */

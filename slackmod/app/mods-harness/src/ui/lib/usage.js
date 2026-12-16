@@ -54,9 +54,37 @@ export function fmtTokens(n) {
   return String(Math.round(v))
 }
 
-// 칸 나무 줄 끝 (설계 메모): «호출 12 · 캐시 1.2M/85k» (읽기/쓰기) — nothing before the first model call.
-export function usageText(u) {
+// 캐시 적중률 이 값보다 낮으면 «캐시 낮음» + 노랑 (95%).
+export const HIT_LOW = 0.95
+// …and only from this many model calls on (봇 11-11): the first calls of a session write the cache, so a low rate there
+// is how a session starts and not a signal (등록부 11-11: 5–19회 세션 18줄 중 16줄이 95% 아래 · 20회부터는 13.9%).
+export const LOW_FROM = 20
+
+// cache_read / the whole prompt (tokens_in + cache_read + cache_write) — null when unreadable or nothing was sent.
+export function hitRate(u) {
   const s = seedUsage(u)
-  if (!s || s.model_calls === 0) return ''
-  return '호출 ' + s.model_calls + ' · 캐시 ' + fmtTokens(s.cache_read) + '/' + fmtTokens(s.cache_write)
+  if (!s) return null
+  const whole = s.tokens_in + s.cache_read + s.cache_write
+  if (whole === 0) return null
+  return s.cache_read / whole
+}
+
+// 칸 나무 줄 끝 (설계 메모): [«호출 12», «캐시 99%»] — below HIT_LOW (compared before flooring) and from LOW_FROM calls on
+// «캐시 낮음 94%» with low: true. Nothing before the first model call; no «캐시» part when no input was counted.
+export function usageParts(u) {
+  const s = seedUsage(u)
+  if (!s || s.model_calls === 0) return []
+  const parts = [{ text: '호출 ' + s.model_calls, low: false }]
+  const rate = hitRate(u)
+  if (rate !== null) {
+    // floored from whole numbers: rate * 100 loses one at 29 · 57 · 58 (0.29 * 100 = 28.99…)
+    const pct = Math.floor((s.cache_read * 100) / (s.tokens_in + s.cache_read + s.cache_write)) + '%'
+    const low = rate < HIT_LOW && s.model_calls >= LOW_FROM
+    parts.push(low ? { text: '캐시 낮음 ' + pct, low: true } : { text: '캐시 ' + pct, low: false })
+  }
+  return parts
+}
+
+export function usageText(u) {
+  return usageParts(u).map((p) => p.text).join(' · ')
 }

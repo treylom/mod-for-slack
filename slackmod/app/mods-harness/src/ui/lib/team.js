@@ -76,7 +76,10 @@ export function isClaudeAnswer(j) {
   return a.length > 0 && a.every((x) => x.provider === undefined || x.provider === null)
 }
 
-// Rows in priority order (ties: list position). N = row number · P = priority + 1 (row number when there is none).
+// Rows in priority order (ties: list position). N = row number · P = the account's place in the TeamClaude list, 1-based —
+// the number the TeamClaude screen and the 8794 board give it (12-09 봇 · 주인 «5번 빼라» read on those: P was
+// priority + 1, so the panel's #5 was the list's #7 and the list's #5 drew as #9). The rows stay in priority order; the
+// priority itself is `pr` (accounts.js orderPlan reads pr · ranked, never P).
 // r3a (설계 메모): `id` = the random id index.js put in place of the name (accounts.js stripNames), never the name ·
 // `ranked` = the account has a priority (the original TUI's rank) · `pr` = that priority as given — accounts.js orderPlan
 // reads these model rows, never the drawn lines (정정 F).
@@ -96,7 +99,7 @@ function claudeOf(j) {
     const enabled = a.enabled !== false
     return {
       n: i + 1,
-      p: pr !== null && pr >= 0 ? pr + 1 : i + 1,
+      p: k + 1,
       id: typeof a.id === 'string' ? a.id : null,
       ranked: pr !== null,
       pr,

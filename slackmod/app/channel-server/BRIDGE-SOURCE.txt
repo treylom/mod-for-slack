@@ -1,8 +1,6 @@
-bridge commit: 5b758ed0cd714ed9b6093d48dc821d13e5462566
-built dist/server.js sha256 (before scrub): a4664b1a709a63491d37277b78d7f621d9fca484ec29f516485928871c4660c4
-built dist/mcp.js sha256 (before scrub): fac388f6c5cb3fad1e97a671cb1132b35208419e4a428a0b4319b7bb72c5b40e
+bridge commit: 19fd9a703d78281da44cd7db661b8a03f26a1e45
+built dist/server.js sha256 (before scrub): 36a48e743d35a3beb6f92810b52e03215d5c89cb4cdea935c10219638aec492b
+built dist/mcp.js sha256 (before scrub): 25e4fb3acc06c20c0c9b89d0fb03fcf4edbbda6f1d4720edbbd52167195c4bd1
 shipped dist/server.js sha256: 2f78743168d353d5d4718fa95bbbe8a150db1e46364fe459b61f080c653bbe05
 shipped dist/mcp.js sha256: 25e4fb3acc06c20c0c9b89d0fb03fcf4edbbda6f1d4720edbbd52167195c4bd1
 expected by the bridge owner: none given
-local change after the build above: reply_broadcast for project threads + unseen DM thread check (src and dist of dm-thread, mcp, server changed; the two «built … (before scrub)» lines describe the earlier build)
-shipped lines re-measured 2026-12-10: dist/ = «tsc -p tsconfig.json» of src/ in this folder (typescript 5.9.3 · all 18 dist files byte-identical) — slackmod/install.sh compares the installed dist/server.js with the «shipped dist/server.js» line and stops with exit 5 when they differ

@@ -137,7 +137,7 @@ The web board shows what the bots are doing and how far each project has come, o
 - **The bot is on but does not answer** → the bot window may be waiting on a confirmation screen from «First check» above. Also check how you signed in («Claude Code sign-in» in «Before you start» above).
 - **Tool calls are sometimes refused with «hook-timeout-or-interrupt»** → this happens when the computer is very busy. Try again.
 - **A sub-session window does not open** → the bot's screen shows the reason as «spawn_child refused: …». It does not open one when free disk space is too low.
-- **After restarting a bot, an old thread is refused with «already working … close_child»** → in that thread, ask the bot «look at list_children and close_child the sub-session that is gone», and a new one opens (left alone, it closes by itself after 60 minutes).
+- **After restarting a bot, an old thread is refused with «already working … close_child»** → in that thread, ask the bot «look at list_children (the list of sub-sessions) and close_child (close a sub-session) the one that is gone», and a new one opens (left alone, it closes by itself after 60 minutes).
 - **The board says it «did not start» («켜지지 않았습니다»)** → read the last line of `~/.slackmod/web-board/server.log`. If it says the key file permissions are too wide («거절: 열쇠 파일 권한이 넓음»), run `chmod 600 ~/.slackmod/web-board/web.key`. If the port is already in use, run `slackmod board start --port 8800`.
 
 Other cases (for example every tool call refused with a checksum mismatch, «확인 값이 안 맞음») are covered in [«안 되는 때»](../slackmod/README.md#안-되는-때) in the bundle's own guide (Korean).

@@ -11,9 +11,9 @@ import { RESULT_LOOK } from './text.js'
 
 export const AGENT_LOOK = {
   pending: { glyph: '○', dim: true, word: '시작 중' },
-  running: { glyph: '●', color: 'blue', word: '실행' }, // r2: «실행 N분» — the dock's tail room (167칸 캡처: «실행 중 N분» folded)
+  running: { glyph: '●', color: 'green', word: '실행' }, // r2: «실행 N분» — the dock's tail room (167칸 캡처: «실행 중 N분» folded) · 11-13 일 9: ● 초록 · ○ 회색 = 웹 · 나무(tree.js LOOK)와 같게
   waiting: { glyph: '◎', color: 'yellow', word: '대기' },
-  idle: { glyph: '○', color: 'green', word: '쉼' },
+  idle: { glyph: '○', color: 'sub', word: '쉼' },
   completed: { glyph: '✓', color: RESULT_LOOK.ok.color, dim: true, word: '끝' },
   failed: { glyph: '×', color: 'red', word: '실패' },
   killed: { glyph: '×', color: 'red', dim: true, word: '멈춤' },
@@ -25,6 +25,16 @@ export const AGENT_KEEP_MS = 0 // R6 (봇 ③ · 10 min before): an ended subage
 export const AGENT_BOOK_MS = 10 * 60 * 1000
 export const AGENT_MAX = 8 // per session, newest kept (the live file carries the same)
 const TEXT_MAX = 40
+// 10-24 끝난 서브 닫기 (봇 하위 세션 · 주인 10-24 18:2x «서브에이전트들은 지워도 되는 거 아니에요?»): measured on
+// 2.1.309 — a background subagent whose shell hit the 2-min timeout (the engine moved it to the background: the Bash
+// record's timedOutAfterMs + backgroundTaskId) gives its final answer and then stays «waiting on its own background work»
+// for as long as that shell lives (a hung grep/find: a day — the parent's 3, bot's 2 days). The engine's own list
+// (status waiting), the screen's ◯ row, «1 shell» and the process all stay until TaskStop, which kills the shell too.
+// The book keeps three facts per subagent for that: turnEndAt (its last turn's end; any later step or tool call of it =
+// working again → cleared) · held (it owns a shell the timeout moved back) · deliberate (it put work in the background on
+// purpose: run_in_background or the person's Ctrl+B — never closed by this lane, only shown).
+export const REAP_DEFAULT_MIN = 30
+const CARRY = ['turnEndAt', 'held', 'deliberate', 'teammate', 'reapAt', 'reapNote']
 
 function str(v, max) {
   return typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim().slice(0, max) : null
@@ -34,6 +44,21 @@ function status(v) {
 }
 function ms(v) {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+// 10-25 (주인 21:36 «서브에이전트가 돌고 있어도 해당 세션은 돌고 있는 것으로 간주합니다»): a session whose own turn has
+// ended (idle) while one of its subagents still works = «● 작업 중». Working = the engine's own word in $.agent.list()
+// (AgentStatus): pending · running · waiting (waiting = it answered but its background work still runs — the shell it
+// left · 10-24 header above). idle (a teammate waiting for a message) and the ended three do not count, nor a teammate
+// (its own pane, its own session). Only idle is raised: «◎ 대기» (the person asked · AskUserQuestion) stays as it is.
+// `agents` = this session's book (a Map) or another window's live file `agents` (an array) — one rule for both.
+export const WORKING = new Set(['pending', 'running', 'waiting'])
+export function agentsWorking(agents) {
+  const all = Array.isArray(agents) ? agents : agents && typeof agents.values === 'function' ? [...agents.values()] : []
+  return all.some((a) => a && !a.teammate && WORKING.has(a.status))
+}
+export function workingState(activity, agents) {
+  return activity === 'idle' && agentsWorking(agents) ? 'busy' : activity
 }
 
 // agent.spawn answered: `input` = the hook's e (description · subagentType · parentAgentId), `result` = next's answer.
@@ -53,6 +78,11 @@ export function noteSpawn(book, input, result, nowMs) {
     at: had.at || nowMs,
     endAt: had.endAt || null,
   }
+  for (const k of CARRY) if (had[k] !== undefined) a[k] = had[k]
+  if (typeof result.teammateId === 'string' && result.teammateId) a.teammate = true // 10-24: never closed here
+  // 재검(10-24 C3): a subagent that starts a subagent of its own may wait on it («waiting … on an Agent call») — on purpose
+  const up = a.parentId ? book.get(a.parentId) : null
+  if (up) up.deliberate = true
   book.set(id, a)
   return a
 }
@@ -63,7 +93,52 @@ export function noteEnd(book, agentId, nowMs) {
   if (!a) return null
   if (!ENDED.has(a.status)) a.status = 'completed'
   if (!a.endAt) a.endAt = nowMs
+  a.turnEndAt = nowMs // 10-24: its last turn's end — the list may still call it waiting (held by its background work)
   return a
+}
+
+// 10-24: one of its steps or tool calls = it is working again (a resume after its background work reported) → no turn end.
+export function noteActive(book, agentId, nowMs) {
+  const a = typeof agentId === 'string' ? book.get(agentId) : null
+  if (!a) return null
+  // 재검(10-24 C3): a step after a turn end = a new turn — what held it before (a timed-out shell that has now reported, or
+  // work it put back on purpose) is that turn's; this turn's own calls say again. Fewer flags = only marked, never stopped.
+  if (typeof a.turnEndAt === 'number') {
+    delete a.held
+    delete a.deliberate
+  }
+  if (a.turnEndAt !== undefined) a.turnEndAt = null
+  return a
+}
+
+// 10-24: a subagent's tool call answered — working (noteActive) and, for Bash, what it left in the background: the
+// timeout's move (`timedOutAfterMs` + `backgroundTaskId`, not the person's Ctrl+B) = held; `run_in_background` or
+// Ctrl+B = deliberate. `out` = what next(e) resolved to ({ result } · { deny } · { isError }).
+export function noteCall(book, agentId, e, out, nowMs) {
+  const a = noteActive(book, agentId, nowMs)
+  if (!a || !e) return a
+  if (e.tool === 'Monitor') { a.deliberate = true; return a } // 재검 C3: a watch it set on purpose
+  if (e.tool !== 'Bash') return a
+  const r = out && !out.deny && !out.isError && out.result && typeof out.result === 'object' ? out.result : null
+  if (e.run_in_background === true || (r && r.backgroundedByUser === true)) a.deliberate = true
+  else if (r && typeof r.backgroundTaskId === 'string' && r.backgroundTaskId && typeof r.timedOutAfterMs === 'number' && r.timedOutAfterMs > 0) a.held = true
+  return a
+}
+
+// 10-24: which of this session's subagents are past `limitMs` since their last turn ended and still listed «waiting»:
+// stop = held by a shell the timeout moved back and nothing put there on purpose (this lane closes it with TaskStop) ·
+// mark = every other such one (shown and told, never closed). Never: limit 0 (off) · any status but waiting (running ·
+// pending · idle · ended) · no turn end seen (a reload's book, a working one) · a teammate · one already tried.
+export function reapDue(book, nowMs, limitMs) {
+  const out = { stop: [], mark: [] }
+  if (!(typeof limitMs === 'number' && limitMs > 0)) return out
+  for (const a of (book || new Map()).values()) {
+    if (!a || a.status !== 'waiting' || a.teammate || a.reapAt) continue
+    if (ms(a.turnEndAt) === null || nowMs - a.turnEndAt < limitMs) continue
+    if (a.held && !a.deliberate) out.stop.push(a)
+    else out.mark.push(a)
+  }
+  return out
 }
 
 // $.agent.list() read: every listed agent's status is the engine's word. One the list does not hold is left as it is —
@@ -84,6 +159,7 @@ export function syncList(book, list, nowMs) {
       at: (had && had.at) || nowMs,
       endAt: ENDED.has(st) ? (had && had.endAt) || nowMs : null,
     }
+    if (had) for (const k of CARRY) if (had[k] !== undefined) a[k] = had[k] // 10-24: the list never knows these
     if (!had || had.status !== a.status || had.description !== a.description || had.type !== a.type) changed = true
     book.set(x.id, a)
   }
@@ -111,8 +187,10 @@ export function parseAgents(v) {
   const out = []
   for (const x of v) {
     if (!x || typeof x.id !== 'string' || !x.id || !status(x.status)) continue
-    out.push({ id: x.id.slice(0, 64), type: str(x.type, TEXT_MAX) || 'agent', description: str(x.description, TEXT_MAX), model: str(x.model, TEXT_MAX),
-      parentId: str(x.parentId, 64), status: x.status, at: ms(x.at), endAt: ms(x.endAt) })
+    const y = { id: x.id.slice(0, 64), type: str(x.type, TEXT_MAX) || 'agent', description: str(x.description, TEXT_MAX), model: str(x.model, TEXT_MAX),
+      parentId: str(x.parentId, 64), status: x.status, at: ms(x.at), endAt: ms(x.endAt) }
+    if (ms(x.turnEndAt) !== null) y.turnEndAt = x.turnEndAt // 10-24: «끝남·대기 N분» in other windows too
+    out.push(y)
     if (out.length >= AGENT_MAX) break
   }
   return out

@@ -265,6 +265,7 @@ export function boardLineMs(at, upperMs) {
 // 하위 종류 → 단계(방 단계 그래프는 이 서버가 읽지 않음 → 화면엔 «추정»)
 const STAGE = { research: '조사', scout: '조사', build: '만들기', design: '만들기', plan: '만들기', project: '만들기', capture: '만들기',
   review: '검토', verify: '검토', verification: '검토', 'security-review': '검토', grader: '검토', test: '검토', '시험': '검토' }
+// 주의(11-22 일 9): MOD 작업 창(ui/index.js · fullgraph.js)의 «stageOf»(세션 id → 맡은 단계)와 이름만 같고 다른 뜻 — 여기 것은 하위 type → 조사·만들기·검토 칸
 export const stageOf = (type) => STAGE[type] || '기타'
 const typeLine = (t) => (typeof t === 'string' && t.trim() ? cut(safeText(t), 30) : null)
 
@@ -500,7 +501,11 @@ export function boardModel(inp) {
   const items = []
   for (const b of B.values()) if (b.state === 'waiting') items.push({ kind: 'waiting', bot: b.bot, who: b.name, sid: b.mainId, text: '본 세션이 주인 답을 기다립니다', project: null })
   for (const s of sessions) if (s.state === 'waiting') items.push({ kind: 'waiting', bot: s.bot, who: name(s.bot), sid: s.sid, text: s.task, project: s.project })
-  items.push({ kind: 'approval', known: false, text: '열린 승인 카드 — 이 서버가 읽을 곳 없음(모름)' })
+  // 11-10 승인 카드: 서버가 승인 등록부를 읽어 넘긴 열린 카드 배열(approvals.mjs · 오래된 것부터) — 설정에 등록부 경로가 없거나 못 읽으면 null = «모름» 그대로
+  const approvals = Array.isArray(inp.approvals) ? inp.approvals : null
+  items.push(approvals
+    ? { kind: 'approval', known: true, n: approvals.length, text: approvals.length ? '열린 승인 카드 ' + approvals.length + '장' : '열린 승인 카드 없음', first: approvals[0] || null }
+    : { kind: 'approval', known: false, text: '열린 승인 카드 — 이 서버가 읽을 곳 없음(모름)' })
   for (const o of openBlocks) items.push({ kind: 'block', bot: o.bot, who: name(o.bot), sid: o.sid, text: o.text, task: o.task, project: o.project, sinceMin: minAgo(o.atMs) })
   const quota = Array.isArray(inp.quota) ? inp.quota : null
   let quotaLine = null
@@ -553,7 +558,7 @@ export function boardModel(inp) {
     asOf: now, staleMin: Number.isFinite(S.staleMin) ? S.staleMin : null, days, ux,
     owner: { items, need, quotaLine },
     bots, sessions, graphSessions, projects, openBlocks, total, blockedSeen,
-    quota, ledger: null, approvals: null, setup,
+    quota, ledger: null, approvals, setup,
     counts: { bots: bots.length, working: bots.filter((b) => b.state === 'busy' || (b.kidsStates.busy || 0) > 0).length,
       stale: bots.filter((b) => b.state === 'stale').length + sessions.filter((s) => s.state === 'stale').length, running: sessions.length },
   })

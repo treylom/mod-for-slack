@@ -3,6 +3,7 @@
 import argparse, concurrent.futures, json, os, pathlib, re, shutil, signal, subprocess, sys, time
 from protocol import Refusal, load, issue, registry_current
 from pilot.catalog import EVENTS
+from pilot.scope import applies
 from budget import effective_event_budget_ms, entry_timeout_cap_ms
 
 class PolicyBlock(Refusal):
@@ -115,11 +116,14 @@ def run(config_path, session, bot_name, request, launch_session=None):
         budget = effective_event_budget_ms(cfg['hooks'], event, selected)
         if budget is None: raise Refusal('invalid-event-budget')
         deadline = time.monotonic() + budget / 1000
+        # A native policy that can never decide this call (pilot/scope.py mirrors its own first return) gets no
+        # process: under load its timeout used to deny Read/Skill/Slack replies it would have let through.
+        skipped = [h['id'] for h in selected if h.get('nativePolicy') and not applies(h['nativePolicy'], event)]
         # The legacy engine also runs matching command hooks concurrently. Keep
         # output order deterministic; all gates must settle before permission.
         failures=[]
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-            futures = [pool.submit(execute,h,event,cfg,bot,deadline) for h in selected]
+            futures = [pool.submit(execute,h,event,cfg,bot,deadline) for h in selected if h['id'] not in skipped]
             for future in futures:
                 try: output, context = future.result()
                 except Exception as exc:
@@ -134,7 +138,7 @@ def run(config_path, session, bot_name, request, launch_session=None):
         if event['hook_event_name'] == 'PreToolUse' and event.get('tool_name') not in ('Read','Glob','Grep'): result['permitIssued'] = issue(cfg,session,event,config_hash,required,launch_session)
         result.update(ok=True,deny=False,reason='gates-passed')
         result['receipt'] = {'session_id':session,'launch_session_id':launch_session or session,'registry_id':registry_id,'configHash':config_hash,'requiredGateIds':required,'registrationErrors':[],
-                             'matchedIds':[h['id'] for h in selected], 'matched':len(selected)}
+                             'matchedIds':[h['id'] for h in selected], 'matched':len(selected), 'scopeSkippedIds':skipped}
     except Exception as exc:
         result['reason'] = str(exc) if isinstance(exc, Refusal) else 'runner-error:' + type(exc).__name__
         result['failureKind'] = 'policy' if isinstance(exc, PolicyBlock) else 'execution'

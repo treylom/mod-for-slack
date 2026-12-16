@@ -15,7 +15,7 @@
 #   star-prompt.sh link  OWNER/REPO [...]   링크 줄만 (gh 없음 · 무응답)
 # 환경
 #   STAR_PROMPT_DRY_RUN=1   yes 가 별을 누르지 않고 누를 명령만 보여 줌(시험용)
-#   STAR_PROMPT_STATE_DIR   표시 파일 자리(기본 ${XDG_STATE_HOME:-$HOME/.local/state}/tofukyung-star)
+#   STAR_PROMPT_STATE_DIR   표시 파일 자리(기본 ${XDG_STATE_HOME:-$HOME/.local/state}/mod-for-slack-star)
 #   STAR_PROMPT_GH          gh 대신 쓸 명령(시험용)
 set -u
 
@@ -26,7 +26,7 @@ for r in "$@"; do
 done
 
 GH="${STAR_PROMPT_GH:-gh}"
-STATE_DIR="${STAR_PROMPT_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/tofukyung-star}"
+STATE_DIR="${STAR_PROMPT_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mod-for-slack-star}"
 MARK="$STATE_DIR/$(printf '%s' "$1" | tr '/' '_').answered"
 
 links() { for r in "$@"; do echo "  - https://github.com/$r"; done; }

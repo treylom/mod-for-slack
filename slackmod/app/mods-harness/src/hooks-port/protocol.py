@@ -1,5 +1,5 @@
 """Same-user private permits; not a boundary against a malicious OS account owner."""
-import hashlib, json, os, pathlib, re, stat, time, uuid
+import hashlib, json, math, os, pathlib, re, stat, time, uuid
 from pilot.catalog import EVENTS
 from budget import entry_timeout_cap_ms
 
@@ -148,6 +148,25 @@ def consume(cfg, session, event, config_hash, required, launch_session=None):
         expected = binding(session, event, config_hash, required, launch_session)
         if any(value.get(k) != v for k, v in expected.items()): raise Refusal('permit-binding-mismatch')
         now = time.time()
+        # The decision line is the 11-08 line byte for byte: same allow, same deny, same exceptions on odd values.
+        # Only the refusal text grows a tail (내부 작업 기록); the tail never raises (r4: arithmetic before
+        # the comparison turned 15/100 odd permits from permit-expired into TypeError).
         if not value['issuedAt'] <= now < value['expiresAt'] or value['expiresAt'] - value['issuedAt'] > 5.001:
-            raise Refusal('permit-expired')
+            raise Refusal('permit-expired:' + expired_tail(value, now))
     finally: claimed.unlink(missing_ok=True)
+
+def _finite(x):
+    try: return type(x) in (int, float) and math.isfinite(x)   # bool is not a time; a huge int overflows here
+    except Exception: return False
+
+def expired_tail(value, now):
+    """Which check refused and, for a late consume, by how much. Words and numbers only, no path or input. Never raises."""
+    try:
+        issued, expires = value.get('issuedAt'), value.get('expiresAt')
+        for name, x in (('issuedAt', issued), ('expiresAt', expires), ('clock', now)):
+            if not _finite(x): return 'malformed-' + name
+        if expires - issued > 5.001: return 'ttl-over-cap'
+        if not issued <= now: return 'issued-ahead'
+        if not now < expires: return 'late-%.1fs' % (now - expires)
+        return 'unlabelled'
+    except Exception: return 'malformed'

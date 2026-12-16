@@ -312,10 +312,13 @@ function hero(){
   waits.forEach(x => it.push({cls:'warning', ic:'◎', k:'답 기다림', t: x.project === null && x.text.startsWith('본 세션') ? x.who + ' — ' + x.text : x.who + ' 하위 — ' + (x.text || '하는 일 모름'), s: x.project ? pname(x.project) : ''}));
   const blind = D.bots.filter(b => b.state === 'stale' || b.state === 'unseen').length;
   if (!waits.length) it.push({cls:'good', ic:'✓', k:'답 기다림', t:'주인 답을 기다리는 봇 없음', s: blind ? '단, 멈춤·모름 봇 ' + blind + '은 알 수 없음 — ② 봇 칸 맨 앞' : '봇이 질문을 띄우면 여기 뜹니다'});
-  D.owner.items.filter(x => x.kind === 'approval').forEach(x => it.push({cls:'unseen stale', ic:'?', k:'승인 카드 · 모름', t:'열린 승인 카드는 이 화면이 아직 못 읽습니다', s:'0건이라는 뜻이 아닙니다. 승인은 지금처럼 Slack 카드에서.'}));
+  const apWhen = iso => { const m = /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || '')); return m ? (+m[1]) + '월 ' + (+m[2]) + '일 ' + m[3] + ':' + m[4] : ''; };
+  D.owner.items.filter(x => x.kind === 'approval').forEach(x => it.push(!x.known ? {cls:'unseen stale', ic:'?', k:'승인 카드 · 모름', t:'열린 승인 카드는 이 화면이 아직 못 읽습니다', s:'0건이라는 뜻이 아닙니다. 승인은 지금처럼 Slack 카드에서.'}
+    : !x.n ? {cls:'good', ic:'✓', k:'승인 카드', t:'열린 승인 카드 없음', s:'봇이 승인 카드를 올리면 여기 뜹니다'}
+    : {cls:'warning', ic:'◎', k:'승인 카드 · 열림 ' + x.n + '장', t:'가장 오래된 것 — ' + ((x.first && x.first.title) || '제목 없음'), s:[x.first && apWhen(x.first.at) ? apWhen(x.first.at) + ' 올림' : '', (x.first && x.first.by) || '', x.first && apWhen(x.first.due) ? '기한 ' + apWhen(x.first.due) : '', '누르기는 지금처럼 Slack 카드에서'].filter(Boolean).join(' · ')}));
   D.owner.items.filter(x => x.kind === 'block').forEach(x => { const a = x.sinceMin == null ? null : ago(x.sinceMin); it.push({cls:'serious', ic:'!', k:'막힘 열림 · ' + (a ? a + '째(추정)' : '언제부터인지 모름'), t: x.who + ' — ' + (x.task || '하는 일 모름'), s:pname(x.project) + ' — ' + (x.text && x.text.length >= 8 ? '게시판: ' + x.text : '게시판에 «막힘» 뒤 «끝» 없음')}); });
   D.owner.items.filter(x => x.kind === 'quota').forEach(x => it.push({cls:'critical', ic:'!', k:'한도', t:x.text, s:'⑤ 사용량 보기'}));
-  $('#hero-n').textContent = '손댈 것 ' + D.owner.need + '건' + (D.owner.items.some(x => x.kind === 'approval' && !x.known) ? ' · 승인 카드는 모름' : '');
+  $('#hero-n').textContent = '손댈 것 ' + D.owner.need + '건' + (D.owner.items.some(x => x.kind === 'approval' && !x.known) ? ' · 승인 카드는 모름' : D.owner.items.filter(x => x.kind === 'approval' && x.n).map(x => ' · 승인 카드 ' + x.n + '장').join(''));
   $('#hero').innerHTML = it.map(x => `<div class="card hc ${x.cls}"><div class="k"><span class="ic ${x.cls.split(' ').pop()}">${x.ic}</span>${esc(x.k)}</div><div class="t">${nwp(esc(x.t))}</div>${x.s ? `<div class="s">${nwp(esc(x.s))}</div>` : ''}</div>`).join('');
   $('#qline').innerHTML = D.owner.quotaLine ? `<p class="qline"><b>한도 경고</b> — ${esc(D.owner.quotaLine)}</p>` : '';
 }
@@ -500,7 +503,7 @@ function setup(){
 
 /* 머리띠 · 꼬리 */
 function head(){
-  $('#verdict').innerHTML = `주인 차례 <b>${D.owner.need}</b>${D.owner.items.some(x => x.kind === 'approval' && !x.known) ? '+승인 모름' : ''} · 멈춤 <b>${D.counts.stale}</b> · 일하는 봇 <b>${D.counts.working}/${D.counts.bots}</b> · 도는 하위 <b>${D.counts.running}</b>`;
+  $('#verdict').innerHTML = `주인 차례 <b>${D.owner.need}</b>${D.owner.items.some(x => x.kind === 'approval' && !x.known) ? '+승인 모름' : D.owner.items.filter(x => x.kind === 'approval' && x.n).map(x => ' · 승인 카드 <b>' + (+x.n) + '</b>').join('')} · 멈춤 <b>${D.counts.stale}</b> · 일하는 봇 <b>${D.counts.working}/${D.counts.bots}</b> · 도는 하위 <b>${D.counts.running}</b>`;
   $('#foot').innerHTML = `읽은 곳: 하위 세션 등록부 · 봇 심박 · 프로젝트 게시판 — 전부 읽기만 합니다. 사용량 한도 · 지시 대장 · 승인 대기는 아직 안 읽음(모름). 상태 판정 = MOD 와 같은 함수 · 멈춤 = 심박 ${D.staleMin == null ? '?' : D.staleMin}분 넘게 끊김 · 10초마다 다시 읽음.`;
 }
 function stamp(){

@@ -105,7 +105,8 @@ put_file() { # put_file <target> <mode> <source file>
 say "mod-for-slack 설치기 — $( [ "$DRY" = 1 ] && echo '미리 보기(쓰기 0)' || echo '설치') · 대상 $ROOT"
 OS="$(uname -s)"
 WSL=0
-if [ "$OS" = Linux ] && grep -qi microsoft /proc/version 2>/dev/null; then WSL=1; fi
+# (MODS_SETUP_PROC_VERSION = the tests' stand-in for /proc/version — same name as the root install.sh)
+if [ "$OS" = Linux ] && grep -qi microsoft "${MODS_SETUP_PROC_VERSION:-/proc/version}" 2>/dev/null; then WSL=1; fi
 PIN="$(tr -d ' \n' < "$BUNDLE/app/mods-harness/.claude-code-version" 2>/dev/null || true)"
 [ -d "$BUNDLE/app/mods-harness" ] && [ -d "$BUNDLE/app/channel-server" ] \
   || { echo "묶음이 온전하지 않습니다: $BUNDLE/app 아래 mods-harness · channel-server 가 있어야 합니다" >&2; exit 2; }
@@ -371,7 +372,12 @@ print(q if os.path.realpath(q) == real else real)' "$RC_FILE")" || RC_REAL="$RC_
 fi
 ALIAS_ARGS=()
 for a in ${ALIASES[@]+"${ALIASES[@]}"}; do ALIAS_ARGS+=(--alias "$a"); done   # bash 3.2: an empty array (blank mode) is not «unbound»
-r="$("${CFG_PY[@]}" rc-merge --rc "$RC_FILE" --block "$RC_STAGED" --out "$WORK/rc.new" ${ALIAS_ARGS[@]+"${ALIAS_ARGS[@]}"})"
+# WSL (주인 12-12 강의 «윈도우에서는 그냥 만들게»): a same-name alias already in the settings file (made by hand) does not stop the
+# install — the mod-for-slack block goes last so lead · lead-stop … are ours · each such name gets one «주의» line. macOS · Linux: as before.
+[ "$WSL" = 1 ] && ALIAS_ARGS+=(--shadow-ok)
+r="$("${CFG_PY[@]}" rc-merge --rc "$RC_FILE" --block "$RC_STAGED" --out "$WORK/rc.new" ${ALIAS_ARGS[@]+"${ALIAS_ARGS[@]}"} 2>"$WORK/rc-merge.err")" \
+  || { cat "$WORK/rc-merge.err" >&2; exit 1; }
+while IFS= read -r l; do [ -n "$l" ] && say "  주의    $l"; done < "$WORK/rc-merge.err"
 if [ "$r" = same ]; then act SAME "$RC_FILE (mod-for-slack 칸)"; else
   act WRITE "$RC_FILE (mod-for-slack 칸 · 이름 ${ALIASES[*]:-없음})"
   if [ "$DRY" = 0 ]; then
@@ -412,6 +418,8 @@ if [ "$DRY" = 0 ]; then
   say ""
   say "다음:"
   say "  1) source $RC_FILE"
+  # WSL · opened from the root install.sh (it reopens a shell that reads the settings file after /exit — 주인 12-12 강의)
+  [ "${MODS_SETUP_SAME_WINDOW:-}" = 1 ] && say "     (설치 마법사로 깔았으면: 마법사 창에서 /exit 를 쳐서 닫으면 같은 창에서 바로 켜기 이름을 쓸 수 있습니다 — source 안 해도 됨)"
   for bot in $(awk -F'\t' '$1=="BOT"{print $2}' "$WORK/plan.tsv"); do say "  2) slackmod set-token $bot      ← Slack 앱 토큰 2개(화면에 안 보임)"; done
   [ "$WSL" = 1 ] && say "  3) slackmod check-windows     ← Windows 쪽에서 같은 Slack 앱이 켜져 있으면 메시지가 갈립니다(먼저 끄기)"
   if [ -n "${ALIASES[*]:-}" ]; then say "  4) 봇 하나씩: ${ALIASES[*]}  · 상태: slackmod status"

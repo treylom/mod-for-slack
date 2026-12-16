@@ -100,7 +100,7 @@ export function latest(state, kind) {
 }
 
 function mark(x) {
-  if (x.running) return { text: '●', color: 'blue' }
+  if (x.running) return { text: '●', color: 'green' } // 11-13 일 9: 도는 중 ● = 초록(나무 · 웹과 같게)
   return x.ok ? { text: '✓', color: 'green' } : { text: '✕', color: 'red' }
 }
 
@@ -148,7 +148,7 @@ export function kindHead(k, open) {
 }
 
 function itemMark(it) {
-  if (it.run > 0) return { text: '●', color: 'blue' }
+  if (it.run > 0) return { text: '●', color: 'green' }
   if (it.ok === true) return { text: '✓', color: 'green' }
   if (it.ok === false) return { text: '✕', color: 'red' }
   return { text: '·', dim: true }

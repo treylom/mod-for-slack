@@ -20,6 +20,9 @@ mk_tools() { # mk_tools <dir> <uname> [tool…]
   for s in $SYS; do ln -s "$(command -v "$s")" "$d/$s"; done
   fake "$d/uname" "#!/bin/sh
 echo $un"
+  # mac: install.sh asks xcode-select -p for the command line tools (12-10) — present here (m1-root-install ①c covers «missing»)
+  fake "$d/xcode-select" '#!/bin/sh
+[ "$1" = -p ] && echo /Library/Developer/CommandLineTools; exit 0'
   for s in "$@"; do
     case "$s" in
       claude) fake "$d/claude" '#!/bin/sh

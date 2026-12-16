@@ -7,8 +7,8 @@
 // 봇 10-17: the registry has no heartbeat, so the live file is the only clock).
 import { foldSegments, wrapSegments, segWidth, segText, strWidth, modelColor, modelShown, effortInk } from './text.js'
 import { hhmm } from './schedule.js'
-import { usageText } from './usage.js'
-import { AGENT_LOOK, threadLabel } from './agents.js'
+import { usageParts } from './usage.js'
+import { AGENT_LOOK, threadLabel, workingState } from './agents.js'
 import { sessionShown, withNamePrefix } from './display.js'
 import { childEndLabel } from '../../session/core.js'
 
@@ -19,10 +19,11 @@ export const DEFAULT_STALE_MIN = 5
 export const DEFAULT_KEEP_ENDED_MIN = 0
 
 // 봇 10-17: idle ○ green · busy ● blue · waiting ◎ yellow · stale × red (glyph first, color second).
+// 11-13 (그래프 3번 일 9 · 웹 현황판과 같게): busy ● green · idle ○ sub(회색) — starting 은 그대로 흐림.
 // 10-19: ended ✓ · failed ✕ (dim) = the legend's «✓끝 ✕실패» — × was shared with «응답 없음» while the legend said ✓끝.
 export const LOOK = {
-  idle: { glyph: '○', color: 'green', word: '쉼' },
-  busy: { glyph: '●', color: 'blue', word: '작업 중' },
+  idle: { glyph: '○', color: 'sub', word: '쉼' },
+  busy: { glyph: '●', color: 'green', word: '작업 중' },
   waiting: { glyph: '◎', color: 'yellow', word: '대기' },
   stale: { glyph: '×', color: 'red', word: '응답 없음' },
   ended: { glyph: '✓', color: 'green', dim: true, word: '끝남' },
@@ -79,13 +80,14 @@ export function overAt(entry, live) {
 export function stateOf(entry, live, nowMs, staleMs) {
   // This session's own row (`self` = the record the drawing session made of itself): it is drawing, so it is alive
   // whatever the registry says — 기둥 ③ 실측: /clear left the registry at «ended» while the session went on.
-  if (live && live.self) return LOOK[live.activity] && !['stale', 'starting', 'ended', 'failed'].includes(live.activity) ? live.activity : 'idle'
+  // 10-25: a session whose subagent still works is working (agents.js workingState over its live record's `agents`)
+  if (live && live.self) return LOOK[live.activity] && !['stale', 'starting', 'ended', 'failed'].includes(live.activity) ? workingState(live.activity, live.agents) : 'idle'
   const over = overOf(entry, live)
   if (over) return over
   const st = entry ? entry.status : null
   if (live && Number.isFinite(live.last_seen)) {
     if (nowMs - live.last_seen > staleMs) return 'stale'
-    return LOOK[live.activity] && !['stale', 'starting', 'failed'].includes(live.activity) ? live.activity : 'idle'
+    return LOOK[live.activity] && !['stale', 'starting', 'failed'].includes(live.activity) ? workingState(live.activity, live.agents) : 'idle'
   }
   if (st === 'starting') return 'starting'
   const upd = isoMs(entry && entry.updated_at)
@@ -115,9 +117,9 @@ function startOrder(a, b) {
 
 // Entries → display rows [{ entry, depth, orphan?, cycle? }] in tree order.
 // A child whose parent is missing (or ended and hidden) = top-level «부모 없음»; a cycle is cut and marked.
-// keep(entry) → true = shown however long ago it ended (index.js: this session's own row · aliveAfterEnd). An ended row
-// is shown too while a shown row hangs under it (10-19: a grandchild still running under an ended child would else pop
-// out as a «부모 없음» root and leave this bot's family).
+// keep(entry) → true = shown however long ago it ended (index.js: this session's own row · aliveAfterEnd). A shown row
+// under an ended one hangs under its nearest shown ancestor (10-27 — till then the ended row was shown for it, 10-19: a
+// grandchild still running under an ended child would else pop out as a «부모 없음» root and leave this bot's family).
 // 10-24 (A): liveOf(id) → that row's live record (optional) — a row leaves by the one end rule (overOf: the registry or
 // its own live file), the same that draws it ✓/✕; without liveOf only the registry is read (as before).
 export function flatten(entries, nowMs, keepEndedMs, keep, liveOf) {
@@ -130,21 +132,37 @@ export function flatten(entries, nowMs, keepEndedMs, keep, liveOf) {
   const lv = typeof liveOf === 'function' ? liveOf : () => null
   const show = new Set()
   for (const e of all.values()) if (!isGone(e, lv(e.id) || null, nowMs, keepEndedMs) || kept(e)) show.add(e.id)
+  // 10-27 (② 주인 «끝나서 닫힌 창은 없애주세요» · 실측 bot-NNNNNN-4: ended 23 h before, still drawn ✓ — and «✓1» on
+  // its project line — because its 하위 -5 went on): an ended row no longer comes back for a shown row under it. That row
+  // hangs under its nearest shown ancestor instead (the ended ones between skipped), so it stays in its bot's family and
+  // is no «부모 없음» root. No shown ancestor (or a cycle) = as before: a root, «부모 없음».
+  // r3 (verifier): only an ended 하위 (role child) is skipped — an ended bot's own session (role parent) above a shown row
+  // is still put back as before, so its running 하위 keep their bot's root and do not turn «부모 없음».
   for (const id of [...show]) {
     const up = new Set([id])
     let p = all.get(id).parent_id
     while (typeof p === 'string' && p && all.has(p) && !up.has(p)) {
       up.add(p)
-      show.add(p)
+      if (all.get(p).role !== 'child') show.add(p)
       p = all.get(p).parent_id
     }
+  }
+  const upOf = (e) => {
+    const up = new Set([e.id])
+    let p = typeof e.parent_id === 'string' && e.parent_id ? e.parent_id : null
+    while (p && all.has(p) && !up.has(p)) {
+      if (show.has(p)) return p
+      up.add(p)
+      p = typeof all.get(p).parent_id === 'string' && all.get(p).parent_id ? all.get(p).parent_id : null
+    }
+    return null
   }
   const byId = new Map()
   for (const e of all.values()) if (show.has(e.id)) byId.set(e.id, e)
   const kids = new Map()
   const roots = []
   for (const e of byId.values()) {
-    const p = typeof e.parent_id === 'string' && e.parent_id ? e.parent_id : null
+    const p = upOf(e)
     if (p && p !== e.id && byId.has(p)) {
       if (!kids.has(p)) kids.set(p, [])
       kids.get(p).push(e)
@@ -245,6 +263,15 @@ export const SUBS_PRESS = (id) => 'mh-subs-' + id
 export function subsPressOf(key) {
   const m = /^mh-subs-([a-z0-9-]+)$/.exec(String(key || '').split('@')[0].replace(/:\d+$/, ''))
   return m ? { type: 'subs', id: m[1] } : null
+}
+// 11-17 (주인 00:55 «오른쪽 창에서 줄이 접혀도 펼치고 스크롤을 내리면 다 보이게» · 봇 brief_pane_tail_expand_1117): a
+// session row's « +N» (the tail items fitTail left out) = that row's tail folded open/shut — open, one «tail» row right
+// under it draws every folded item (paneLines wraps it in the pane, nothing cut). Read like subsPressOf (index.js
+// pressAction asks it after that) — the same key form «<press>@<row>», a «:n» dropped.
+export const TAIL_PRESS = (id) => 'mh-tail-' + id
+export function tailPressOf(key) {
+  const m = /^mh-tail-([a-z0-9-]+)$/.exec(String(key || '').split('@')[0].replace(/:\d+$/, ''))
+  return m ? { type: 'tail', id: m[1] } : null
 }
 
 // A family's rows (flatten order) as nodes: a session's kids = its subagents, then its child sessions in their order.
@@ -419,33 +446,39 @@ export function treeColumns(cells, cols, headLabel, allowed) {
 }
 
 // The tail items that fit `room` cells, each after « · »; the ones left out are counted « +N» (never cut · 봇 G7
-// 결정: 사용량은 줄 끝에 남고 자리가 없으면 +N).
-function fitTail(items, room) {
+// 결정: 사용량은 줄 끝에 남고 자리가 없으면 +N). 11-17: `press` = the « +N»'s own press (TAIL_PRESS — a session row) · n =
+// how many were left out (the last n items — the tail row draws them).
+function fitTail(items, room, press) {
   const seg = (it) => [{ text: ' · ', dim: true }, ...it]
   for (let k = items.length; k >= 0; k--) {
     const segs = items.slice(0, k).flatMap(seg)
-    if (k < items.length) segs.push({ text: ' +' + (items.length - k), dim: true })
-    if (segWidth(segs) <= room) return segs
+    if (k < items.length) segs.push({ text: ' +' + (items.length - k), dim: true, ...(press ? { press } : {}) })
+    if (segWidth(segs) <= room) return { segs, n: items.length - k }
   }
-  return []
+  return { segs: [], n: 0 }
 }
 
 // 칸 나무 = 머리줄 + 세션마다 1줄, 열 맞춤 (봇 v1 ② · 41번 M4 · 인터뷰 11번 61줄 «프로젝트 · 작업 타입 · 모델과
 // 추론» · 설계 메모 · 손그림: 커서 ▷ 와 상태 동그라미):
-// «▷ ▾ ● bot        : mods-rebuild : 총괄 : opus-5-5 : max · 20:25 · #123456 · 호출 3 · 캐시 1.2M/85k».
+// «▷ ▾ ● bot        : mods-rebuild : 총괄 : opus-5-5 : max · 캐시 98% · 호출 3 · 20:25 · #123456» (11-11: the cache
+// part = the hit rate — usage.js usageParts; was the raw tokens «캐시 1.2M/85k». Under 95% from 20 calls on it reads
+// «캐시 낮음 94%» in yellow). 11-17 (봇 brief_pane_tail_expand_1117 ②): the usage parts lead the tail, the cache part
+// first, the calls after it — «… : max · 캐시 98% · 호출 3 · 20:25 · #123456» — so a narrow pane folds the time and #ts6 first.
+// r4: a state word (응답 없음 N분 · 실패 · 시작 중 · 대기 · 끝남) stands before them — «… : max · 대기 · 캐시 98% · 호출 3 · 20:25».
 // ▷ (cursor 81) = this session's own row · 뿌리 이름 bright bold, 하위 text · Project lavender · Type sky · 모델 계열색.
 // r2 (owner 15:22): a row sits under its parent by its depth; under a child with a Slack
 // thread one line «#채널 · 스레드 머리글» (봇 ①); under each session its subagents («● 설명 : - : 종류 :
 // 모델 : - · 실행 N분», opts.agentsOf), then its child sessions. r2 B: how the levels look = opts.style (TREE_STYLES);
 // a root row with 하위 has its fold mark and is drawn open only when opts.isOpen(root id) — folded, its 하위 are left
-// out and the row says how many (A·B «· 하위 n» · C «+n» · D the badge at its end · E the dots). The tail (W: 시각 · 상태
-// · #ts6 · 사용량 · M: no #ts6 · S/XS: none) keeps what fits and counts the rest « +N»; the task sentence is not on the row
+// out and the row says how many (A·B «· 하위 n» · C «+n» · D the badge at its end · E the dots). The tail (W: 상태
+// · 사용량 · 시각 · #ts6 · M: no #ts6 · S/XS: none) keeps what fits and counts the rest « +N»; the task sentence is not on the row
 // (설계 메모 — on the ◈ lines). The session's own row says so when the registry calls it ended. Rows come back whole
 // ({ key, segs, state, indent, bot, kind, id }); a row wider than the pane wraps in the pane (indent = where a wrapped
 // part starts). Segments carry their press: the fold mark KIDS_PRESS(root) · the rest of a session row GO_PRESS(id).
 // opts = { agentsOf(entry) → [agent], heads: Map threadTs → head, channels: { id: name }, label: '나무', style: 'A'…'E',
 // isOpen(rootId) → bool (default: all open), subsOpen(sessionId) → bool (R6: that session's subagents drawn open —
-// default: all open; the screen passes its own, every one folded until pressed) }.
+// default: all open; the screen passes its own, every one folded until pressed), tailOpen(sessionId) → bool (11-17: that
+// session row's « +N» pressed open — a «tail» row under it with every folded item · default: all shut) }.
 export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
   const o = opts || {}
   const style = TREE_STYLES.includes(o.style) ? o.style : DEFAULT_TREE_STYLE
@@ -453,6 +486,7 @@ export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
   const isOpen = typeof o.isOpen === 'function' ? o.isOpen : () => true
   const agentsOf = typeof o.agentsOf === 'function' ? o.agentsOf : () => []
   const subsOpen = typeof o.subsOpen === 'function' ? o.subsOpen : () => true
+  const tailOpen = typeof o.tailOpen === 'function' ? o.tailOpen : () => false
   const roots = nodesOf(rows, agentsOf)
   // the fold mark's column — only when some root here has 하위 to fold (C: the root's own dot is the mark)
   const chevW = style !== 'C' && roots.some((r) => r.kids.length > 0) ? 2 : 0
@@ -471,22 +505,31 @@ export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
     else if (aliveAfterEnd(e, live, nowMs, staleMs)) flags += ' (창 열림)'
     const tail = []
     if (tier === 'W' || tier === 'M') {
+      // 11-17 r4 (봇 재검): the state word — «응답 없음 N분» · 실패 · 시작 중 · 대기 · 끝남, whatever stands here — is the
+      // tail's first item, before the usage parts (r1 put those at the very front and a narrow pane folded the word
+      // into « +N»; the base showed it). The time comes after the calls.
+      const word = []
       // «응답 없음 N분» already says when it was last seen, so it takes the time's place.
-      if (state === 'stale' && Number.isFinite(seen)) tail.push([{ text: look.word + ' ' + Math.floor((nowMs - seen) / 60000) + '분', color: look.color }])
+      if (state === 'stale' && Number.isFinite(seen)) word.push([{ text: look.word + ' ' + Math.floor((nowMs - seen) / 60000) + '분', color: look.color }])
       else {
         tail.push([{ text: seen !== null ? hhmm(seen) : '--:--', color: 'sub' }])
-        if (state !== 'idle' && state !== 'busy') tail.push([{ text: look.word, color: look.color, dim: look.dim }])
+        if (state !== 'idle' && state !== 'busy') word.push([{ text: look.word, color: look.color, dim: look.dim }])
       }
       // r2: a child's thread has its own line below the row, so the #ts6 tag is for a row without one
       const tag = tier === 'W' && !(e.role === 'child' && e.thread && e.thread.channel) ? threadTag(e.thread) : ''
       if (tag) tail.push([{ text: tag, dim: true }])
-      // 10-18: a child's «남은 시간 또는 끝난 이유» after its time/state (and the #ts6 tag a child with a thread line never
-      // has) — before the usage parts, so it is the first thing kept after them
+      // 10-18: a child's «남은 시간 또는 끝난 이유» after its time (and the #ts6 tag a child with a thread line never has) —
+      // the tail's last item (11-17: the state word and the usage parts are in front of the time)
       const end = e.role === 'child' ? endTail(e, live, nowMs, o.endCfg) : null
       if (end) tail.push(end)
       // G7: the own row's totals from memory (fresher), every other row's from its registry `usage` (session lane copy).
-      const used = usageText((live && live.self && live.usage) || e.usage)
-      for (const part of used ? used.split(' · ') : []) tail.push([{ text: part, color: 'sub' }])
+      // 11-11 (봇): a low cache part went first — fitTail keeps the tail from its front, and at a narrow pane (about
+      // 72 columns) the usage parts were the ones folded to « +N». 11-17 (봇 brief ②): every cache part goes before the
+      // time, low (yellow) or not, the calls right after it — the calm row's order changed on purpose (was «… · 호출 N ·
+      // 캐시 N%» last). r4: 상태 낱말 → 캐시 → 호출 → 시각 → #ts6 → 남은 시간 · 끝난 이유.
+      const used = usageParts((live && live.self && live.usage) || e.usage)
+      const lead = [...used.filter((p) => p.text.startsWith('캐시')), ...used.filter((p) => !p.text.startsWith('캐시'))]
+      tail.unshift(...word, ...lead.map((part) => [{ text: part.text, color: part.low ? 'yellow' : 'sub' }]))
     }
     const self = Boolean(live && live.self)
     const root = level === 0
@@ -532,9 +575,11 @@ export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
     const atail = []
     if (tier === 'W' || tier === 'M') {
       const ended = Number.isFinite(a.endAt)
-      const since = ended ? a.endAt : a.at
+      // 10-24 끝난 서브 닫기: «waiting» after its last turn ended = held by its background work — «끝남·대기 N분» since that end
+      const held = !ended && a.status === 'waiting' && Number.isFinite(a.turnEndAt)
+      const since = ended ? a.endAt : held ? a.turnEndAt : a.at
       const mins = Number.isFinite(since) ? Math.max(0, Math.floor((nowMs - since) / 60000)) : null
-      atail.push([{ text: ended ? al.word + ' ' + hhmm(a.endAt) : al.word + (mins !== null ? ' ' + mins + '분' : ''), color: al.color || 'sub', dim: al.dim }])
+      atail.push([{ text: ended ? al.word + ' ' + hhmm(a.endAt) : (held ? '끝남·' : '') + al.word + (mins !== null ? ' ' + mins + '분' : ''), color: al.color || 'sub', dim: al.dim }])
     }
     const am = a.model ? shortModel(a.model) : '-'
     const pre = ' '.repeat(chevW) + conn
@@ -562,11 +607,14 @@ export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
     const has = node.kids.length > 0
     const open = !root || !has || isOpen(node.row.entry.id) === true
     const fold = root && has ? { open, sessions: sessionsUnder(node), agents: agentsUnder(node), dots: sessionNodesUnder(node).map((k) => lookOf(k.row, liveById, nowMs, staleMs).look) } : null
+    const own = items.length
     sessionItem(node, level, conn, fold)
     const shown = open ? kidsShown(node) : []
     const e = node.row.entry
+    const ind = ' '.repeat(chevW) + underRow(lines, cont, level, last, shown.length > 0)
+    items[own].under = ind // 11-17: an open « +N»'s tail row draws the tree's lines in front of it, as the thread line
     const tl = e.role === 'child' ? threadLabel(e, o.heads, o.channels) : null
-    if (tl) items.push({ kind: 'thread', row: node.row, ind: ' '.repeat(chevW) + underRow(lines, cont, level, last, shown.length > 0), label: tl })
+    if (tl) items.push({ kind: 'thread', row: node.row, ind, label: tl })
     const below = root ? [] : [...cont, !last]
     shown.forEach((k, i) => walk(k, level + 1, below, i === shown.length - 1))
   }
@@ -593,7 +641,7 @@ export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
   const header = [{ text: '❖ ', color: 'cyan', bold: true }, { text: word, color: 'cyan', bold: true }, { text: count + headPad, color: 'sub' }]
   shownCols.forEach((k, i) => header.push(SEP, { text: i < shownCols.length - 1 ? cell(HEAD[k], w[k]) : HEAD[k], color: 'sub' }))
   if (agents && count === plain && segWidth(header) + strWidth(' · 서브 ' + agents) <= cols) header.push({ text: ' · 서브 ' + agents, color: 'sub' })
-  const out = items.map((it) => {
+  const out = items.flatMap((it) => {
     const id = it.row.entry.id
     const bot = typeof it.row.entry.bot === 'string' && it.row.entry.bot ? it.row.entry.bot : null
     if (it.kind === 'thread') {
@@ -635,7 +683,9 @@ export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
     // R6: a row exactly as wide as the pane before its tail has no room for it (« +N» does not fit either) — only a row
     // already wider than the pane (a name wider than it) takes its whole tail and goes on below (the «하위 » label made
     // 64 cols exact: the whole tail went past the pane)
-    const tail = fixedW <= cols ? fitTail(it.tail, cols - fixedW) : badge.length ? [] : it.tail.flatMap((x) => [{ text: ' · ', dim: true }, ...x])
+    const tp = it.kind === 'session' ? TAIL_PRESS(id) : null
+    const fit = fixedW <= cols ? fitTail(it.tail, cols - fixedW, tp) : { segs: badge.length ? [] : it.tail.flatMap((x) => [{ text: ' · ', dim: true }, ...x]), n: 0 }
+    const tail = fit.segs
     // R4 ①: a row the registry calls ended (not this session's own — /clear can leave «ended» while it runs) is drawn
     // dim from its glyph on — the dim its × already has (text.js PANE_INK.dim «끝난 것») · Enter on it says why it does not go
     // R6 ②: an open subagent row is drawn dim the same way, from its glyph on
@@ -644,7 +694,14 @@ export function paneTree(rows, liveById, nowMs, staleMs, cols, opts) {
     const fade = (s) => (faded ? { ...s, dim: true } : s)
     const segs = [...lead, ...[...body, ...tail].map((s) => fade(go && !s.press ? { ...s, press: go } : s)), ...badge.map(fade)]
     if (it.kind === 'agent') return { key: 'agent-' + it.agent.id, segs, state: it.agent.status, indent: at, bot, kind: 'agent', id: it.agent.id }
-    return { key: 'tree-' + id, segs, state: it.state, indent: at, bot, kind: 'session', id, self: it.self, root: it.root }
+    const row = { key: 'tree-' + id, segs, state: it.state, indent: at, bot, kind: 'session', id, self: it.self, root: it.root, tailN: fit.n }
+    if (!fit.n || tailOpen(id) !== true) return [row]
+    // 11-17: open = the folded items (the tail's last n) on one row under it, from the name's column, each after « · » —
+    // in front, the tree's lines as under the thread line (B/E «│» where they go on · `under` is the name's column wide);
+    // paneLines wraps it at the « · » between them (indent = that column), never cut · the whole row = the same press (shut)
+    const rest = it.tail.slice(it.tail.length - fit.n).flatMap((x, i) => (i ? [{ text: ' · ', dim: true }, ...x] : x))
+    const tsegs = [{ text: '  ' + (it.under || ' '.repeat(at - 2)), color: 'sub' }, ...rest].map((s) => fade({ ...s, press: tp }))
+    return [row, { key: 'tail-' + id, segs: tsegs, state: null, indent: at, bot, kind: 'tail', id }]
   })
   return { header, rows: out }
 }

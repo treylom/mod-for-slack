@@ -51,7 +51,8 @@ case "$OS" in
   *) say "이 컴퓨터($OS)에서는 바로 못 돌립니다. Windows 는 WSL(Ubuntu) 터미널 안에서 이 설치기를 실행하세요."; exit 3 ;;
 esac
 WSL=0
-if [ "$OS" = Linux ] && grep -qi microsoft /proc/version 2>/dev/null; then WSL=1; fi
+# (MODS_SETUP_PROC_VERSION = the tests' stand-in for /proc/version — setup/tests/m6-wsl-same-window.sh)
+if [ "$OS" = Linux ] && grep -qi microsoft "${MODS_SETUP_PROC_VERSION:-/proc/version}" 2>/dev/null; then WSL=1; fi
 SHELL_NAME="$(basename "${SHELL:-sh}")"
 CLAUDE_BIN="$(command -v claude 2>/dev/null || true)"
 [ -n "$CLAUDE_BIN" ] || { [ -x "$HOME/.local/bin/claude" ] && CLAUDE_BIN="$HOME/.local/bin/claude"; } || true
@@ -132,4 +133,22 @@ PROMPT="/mods-setup:setup"
 say ""
 say "Claude Code 안에서 설치 마법사를 엽니다 — 처음 한 번 영어 확인 창(«Yes, I trust this folder» / «No, exit»)이 뜨면 아래 화살표로 «Yes, I trust this folder» 를 고른 뒤 Enter 를 누르세요(그냥 Enter 는 «No, exit» 라서 마법사가 열리지 않습니다)."
 say "  $CLAUDE_BIN --plugin-dir $ROOT/setup \"$PROMPT\""
+# WSL (주인 12-12 강의 «설치하고 나니까 자동으로 lead alias 안 만들어 주잖아»): the kit puts the bot names into the shell settings
+# file (~/.bashrc · zsh = ~/.zshrc), which only a newly opened shell reads — the shell this window had from before the install did not,
+# so after /exit «lead» was «command not found» here. On WSL at a terminal, claude runs as a child; when it closes and bots are
+# installed, this window gets a fresh shell that reads that file (the names and ~/.slackmod/bin work at once · exit twice to close).
+# MODS_SETUP_SAME_WINDOW=1 lets the end screen say so (setup/lib/plan.py --start-line · slackmod/install.sh «다음:»).
+# macOS · Linux · no terminal: the one exec line below, as before.
+if [ "$WSL" = 1 ] && [ -t 0 ] && [ -t 1 ]; then
+  CRC=0
+  env MODS_SETUP_REPO="$ROOT" MODS_SETUP_SAME_WINDOW=1 "$CLAUDE_BIN" --plugin-dir "$ROOT/setup" "$PROMPT" || CRC=$?
+  BOT_NAMES="$(awk 'NF { printf "%s%s", (n++ ? " · " : ""), $0 }' "$HOME/.slackmod/bots.list" 2>/dev/null || true)"
+  if [ -n "$BOT_NAMES" ]; then
+    case "${SHELL:-}" in */zsh|zsh) NEW_SH="$SHELL" ;; *) NEW_SH="$(command -v bash 2>/dev/null || echo /bin/bash)" ;; esac
+    say ""
+    say "설치 마법사를 닫았습니다 — 이 창에서 바로 ${BOT_NAMES} 입력하면 봇이 켜집니다(셸 설정을 다시 읽은 새 셸을 이 창에 엽니다 · 창을 닫으려면 exit 를 두 번)."
+    exec "$NEW_SH" -i
+  fi
+  exit "$CRC"
+fi
 exec env MODS_SETUP_REPO="$ROOT" "$CLAUDE_BIN" --plugin-dir "$ROOT/setup" "$PROMPT"

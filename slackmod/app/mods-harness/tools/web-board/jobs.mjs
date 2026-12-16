@@ -10,53 +10,43 @@
 import crypto from 'node:crypto'
 import { taskLine } from './lib.mjs'
 
-// ── 01-spec 의존 그래프 → 방 하나 (make_taskgraph_fixture.py 와 같은 규칙) ──
+// ── 11-22 일 9: 방 해석 · 닫힘 · 제목 · 고르기 = MOD ui/lib/stages.js (판정은 한 곳 · 봇 가름 7 «웹 규칙 그대로») ──
+// stages.js 는 이 파일의 옛 규칙(make_taskgraph_fixture.py 와 같은 해석 · 11-08 닫힘 · 11-08 한글 제목 · 날짜 폴더 고르기)을 글자 그대로 옮긴 것.
+// server.mjs 가 NEED 표대로 plugin_src 에서 stages.js 를 읽고 bindStages 로 묶는다 — 없거나 이름이 빠지면 E_MOD_LOAD(조용히 옛 길로 가지 않음).
+// 이름 다섯(parseRoomSpec · outcomeClosed · closedOf · autoTitle · pickRooms)은 그대로 두고 몸통만 stages.js 를 부른다(부르는 쪽 손 0).
+// 시험은 서버 없이 이 파일을 부르므로 test-stages.mjs 가 같은 묶기를 한다.
+const STAGE_NAMES = ['parseStages', 'outcomeClosed', 'roomClosed', 'roomTitle', 'pickRooms']
+let ST = null
+export function bindStages(mod) {
+  const miss = STAGE_NAMES.filter((n) => typeof (mod && mod[n]) !== 'function')
+  if (miss.length) throw new Error('stages.js 에 ' + miss.join(' · ') + ' 없음')
+  ST = mod
+}
+function stages() {
+  if (!ST) throw new Error('stages.js 안 묶임(server.mjs loadMod 의 bindStages 먼저)')
+  return ST
+}
+
+// 볼트 안 좌표 흔적(파일명·하위 번호·메시지 번호·해시)은 화면에 안 보이게 지움 — 방 해석 밖(할 일 글 · 후속 글 · approvals.mjs)에서도 씀
 // Python re 의 \w·\b 는 유니코드(한글도 낱말 글자)라 JS 에선 \p{L}\p{N}_ 로 맞춤 — 안 맞추면 «보고서.md» 같은 토막이 다르게 지워짐
 const W = '[\\p{L}\\p{N}_]'
 const B0 = `(?:(?<=${W})(?!${W})|(?<!${W})(?=${W}))`, B1 = B0 // Python \b 그대로: 앞뒤 중 한쪽만 낱말 글자
-const EMO = [['🔴', 'placeholder'], ['✅', 'done'], ['🔄', 'doing'], ['⏳', 'waiting'], ['❌', 'blocked'], ['❓', 'owner'], ['🏁', 'goal'], ['⚠️', 'warn'], ['⚠', 'warn']]
-const NODE = /([A-Za-z0-9_]+)\s*(?:\[\s*"([^"]*)"\s*\]|\(\s*"([^"]*)"\s*\)|\{\s*"([^"]*)"\s*\})/g
-const EDGE = /([A-Za-z0-9_]+)(?:\s*\[[^\]]*\]|\s*\([^)]*\)|\s*\{[^}]*\})?\s*-+>\s*(?:\|[^|]*\|\s*)?([A-Za-z0-9_]+)/g
-// 볼트 안 좌표 흔적(파일명·하위 번호·메시지 번호·해시)은 화면에 안 보이게 지움
 const SCRUB = [
   new RegExp(`${B0}[\\p{L}\\p{N}_.-]+\\.(md|html|json|py|mjs|png)${B1}`, 'gu'),
   /하위\s*[a-z]*-?\p{Nd}{5,}(-\p{Nd}+)?/gu,
   new RegExp(`${B0}1\\p{Nd}{9}(\\.\\p{Nd}+)?${B1}`, 'gu'),
   new RegExp(`${B0}[0-9a-f]{7,40}${B1}`, 'gu'),
 ]
-// Python str.strip()·splitlines() 와 같은 글자 묶음
-const PY_WS = '\\s\\x1c-\\x1f\\x85'
-const pyStrip = (t) => t.replace(new RegExp(`^[${PY_WS}]+|[${PY_WS}]+$`, 'gu'), '')
-export const LINE_MAX = 4000
-const PY_LINES = /\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/
-function status(label) {
-  for (const [e, s] of EMO) if (label.startsWith(e)) return [s, pyStrip(label.slice(e.length))]
-  return ['unknown', label]
-}
+export const LINE_MAX = 4000 // 01-spec 한 줄 상한(넘으면 건너뜀) — 해석은 stages.js(같은 값) · 여기 값은 시험이 긴 줄을 만들 때 씀
 export function scrub(t) {
   for (const r of SCRUB) t = t.replace(r, '')
   t = t.replace(/\(\s*[·,]?\s*\)/gu, '').replace(/\s{2,}/gu, ' ')
   return t.replace(/^[ ·]+|[ ·]+$/g, '')
 }
-// text = 01-spec.md 전문(줄 끝은 Python open() 처럼 \n 으로 맞춰 넣음) · room = 방 폴더 이름 → { room, title, nodes, edges } | null
+// text = 01-spec.md 전문 · room = 방 폴더 이름 → { room, title, nodes, edges } | null — 해석 = stages.js parseStages · 방 이름만 앞에 붙임
 export function parseRoomSpec(text, room) {
-  const s = String(text || '').replace(/\r\n?/g, '\n')
-  const i = s.indexOf('의존 그래프')
-  if (i < 0) return null
-  const m = /```mermaid\s*\n([\s\S]*?)```/.exec(s.slice(i))
-  if (!m) return null
-  const nodes = new Map(), edges = []
-  for (const line of m[1].split(PY_LINES)) {
-    if (line.length > LINE_MAX) continue // 4천자 넘는 한 줄 = 건너뜀(EDGE 정규식이 길이 제곱 · verify-1 P5) — 실제 01-spec 최장 줄보다 넉넉히
-    for (const nm of line.matchAll(NODE)) {
-      const lab = [nm[2], nm[3], nm[4]].find((g) => g !== undefined)
-      const [st, txt] = status(pyStrip(lab))
-      nodes.set(nm[1], { id: nm[1], status: st, label: scrub(txt) })
-    }
-    for (const em of line.matchAll(EDGE)) edges.push([em[1], em[2]])
-  }
-  const t = /^#\s+(.+)$/m.exec(s)
-  return { room, title: t ? scrub(t[1]) : '', nodes: [...nodes.values()], edges }
+  const g = stages().parseStages(text)
+  return g && { room, ...g }
 }
 
 // ── 방 스레드 링크 (11-03 주인 추가 요청 · 칸 이름 = 봇 rooms[].thread_url) ──
@@ -162,73 +152,20 @@ export function withOwners(room, roster) {
 //   ② 02 줄 글이 «…방 종결 —»(기록 꼴) 선언 — «방 종결은 …몫»·«방 종결 아님»·«종결 조건» 같은 줄은 선언이 아님
 //   ③ 03 결과 문서 머리(제목 줄 · 첫 «##» · 앞 12줄 안 «상태»·«**종결» 줄)의 «종결» — 틀 문구 «회의 종결 시 기입»·«종결 조건»·«종결 전»은 아님
 // 닫힌 방의 그래프 칸(진행·대기·결정)은 닫을 때 그대로 둔 것 — 화면은 방을 «끝남»으로 접고 «내 차례»·막힘 집계에서 뺌
-const P_ROW = /^\[[^\]]*\]\s*[^|]*\|\s*([^|]*?)\s*\|(.*)$/
-const TERM_STATUS = new Set(['회의 종료', 'goal_met'])
-const REOPEN_STATUS = new Set(['재개'])
-const CLOSE_DECL = /방\s*종결(?:\s*기록)?\s*—/
-const CLOSE_WORD = /종결(?!\s*(?:시|전|조건|대기|예정|아님|뒤|후|여부|회고|게이트|절차))/
+// 판정 = stages.js outcomeClosed · roomClosed (11-22 일 9 · 위 규칙 글자 그대로)
 export function outcomeClosed(outcome) {
-  const ls = String(outcome || '').replace(/\r\n?/g, '\n').split('\n')
-  const head = []
-  const h1 = ls.find((l) => /^#\s/.test(l)), h2 = ls.find((l) => /^##\s/.test(l))
-  if (h1) head.push(h1)
-  if (h2) head.push(h2)
-  for (const l of ls.filter((x) => x.trim()).slice(0, 12)) if (/^(?:>\s*)?(?:\*\*)?(?:상태|종결)/.test(l.trim())) head.push(l)
-  return head.some((l) => CLOSE_WORD.test(l))
+  return stages().outcomeClosed(outcome)
 }
-export function closedOf({ progress, outcome } = {}) {
-  let lastClose = -1, by = null, lastReopen = -1
-  String(progress || '').replace(/\r\n?/g, '\n').split('\n').forEach((ln, i) => {
-    const m = P_ROW.exec(ln)
-    if (!m) return
-    const st = m[1].trim()
-    if (TERM_STATUS.has(st)) { lastClose = i; by = 'progress-status' } else if (REOPEN_STATUS.has(st)) lastReopen = i
-    else if (CLOSE_DECL.test(m[2])) { lastClose = i; by = 'progress-line' }
-  })
-  if (lastClose >= 0 && lastReopen < lastClose) return { closed: true, by }
-  if (lastReopen >= 0) return { closed: false, by: null }
-  return outcomeClosed(outcome) ? { closed: true, by: 'outcome-head' } : { closed: false, by: null }
+export function closedOf(rec) {
+  return stages().roomClosed(rec)
 }
 
 // ── 11-08 한글 제목 자동 (주인 지적: 11-03 뒤 방은 «01-spec — 영어 폴더 이름»으로 뜸 · 손 목록 display_text.titles 는 덮어쓰기용으로만) ──
 // 원천 차례 = 00-context «## 목표» 첫 줄 → 육하원칙 표 «무엇을» 칸 → 01-spec 제목 줄(한글 · 폴더 이름 꼴 아님) → null(화면이 폴더 이름)
 // 짧게: 마크다운 꾸밈·목록 표시 뺌 → « — »·«: » 앞 → 괄호 묶음 뺌 → 40자 넘으면 낱말 끝에서 자르고 «…»
-const TITLE_MAX = 40
-const plainMd = (s) => String(s).replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`|\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim()
-const unknownCell = (s) => !s || /^(?:모름|-|—|없음|미정|\?)$/.test(s)
-export function shortTitle(raw) {
-  let t = plainMd(raw)
-  for (const sep of [' — ', ': ', '：', ' - ']) { const i = t.indexOf(sep); if (i >= 6) t = t.slice(0, i) }
-  let prev
-  do { prev = t; t = t.replace(/\s*\([^()]*\)/g, '') } while (t !== prev)
-  t = t.replace(/\s+/g, ' ').trim()
-  if ([...t].length > TITLE_MAX) {
-    const cs = [...t].slice(0, TITLE_MAX).join('')
-    const cut = Math.max(cs.lastIndexOf(' '), cs.lastIndexOf('·'))
-    t = (cut >= 12 ? cs.slice(0, cut) : cs).replace(/[\s·,]+$/, '') + '…'
-  }
-  return t || null
-}
-export function autoTitle({ context, spec } = {}) {
-  const c = String(context || '').replace(/\r\n?/g, '\n').split('\n')
-  const gi = c.findIndex((l) => /^##\s*목표\s*$/.test(l.trim()))
-  if (gi >= 0) {
-    const first = c.slice(gi + 1).find((l) => l.trim())
-    if (first && !/^#/.test(first.trim()) && !unknownCell(plainMd(first))) return shortTitle(first)
-  }
-  const hi = c.findIndex((l) => /^\|\s*누가\s*\|\s*무엇을\s*\|/.test(l.trim()))
-  if (hi >= 0) {
-    const row = c.slice(hi + 1).find((l) => /^\|/.test(l.trim()) && !/^\|[\s|:-]+\|?$/.test(l.trim()))
-    const what = row ? (row.split('|')[2] || '').trim() : ''
-    if (!unknownCell(what)) return shortTitle(what)
-  }
-  const h = /^#\s+(.+)$/m.exec(String(spec || ''))
-  if (h) {
-    const t = h[1].replace(/^\s*\d{2}-spec\s*—\s*/, '').replace(/^\s*\d{4}-\d{2}-\d{2}\s+/, '')
-    const s = shortTitle(t)
-    if (s && /[가-힣]/.test(s) && !/[a-z0-9]+-[a-z0-9]+/.test(s)) return s
-  }
-  return null
+// 제목 = stages.js roomTitle (11-22 일 9 · 위 규칙 글자 그대로)
+export function autoTitle(src) {
+  return stages().roomTitle(src)
 }
 
 // ── 11-08 «이게 뭔가» 칸 (주인 11-07 «CCMOD 자체에 대한 설명, 그 와중에 mod-for-slack 에 대한 설명이 별도로») ──
@@ -272,12 +209,9 @@ export function plainLabel(label, status, glossary) {
 }
 
 // 실데이터 방 고르기: 방 폴더 이름 = «YYYY-MM-DD-…» · 그 날짜가 오늘(KST) 앞 days 일 안 · 그래프 노드 1개+ · 이름 차례(견본과 같은 sorted glob) · 최근 max 개
-export const ROOM_RX = /^(\d{4})-(\d{2})-(\d{2})-[A-Za-z0-9가-힣._-]+$/
-export function pickRooms(names, nowMs, days = 31, max = 40) {
-  const kst = new Date(nowMs + 9 * 3600e3)
-  const cutMs = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - days * 86400e3
-  const ok = names.filter((n) => { const m = ROOM_RX.exec(n); return m && Date.UTC(+m[1], +m[2] - 1, +m[3]) >= cutMs }).sort()
-  return ok.slice(Math.max(0, ok.length - max))
+// 고르기 = stages.js pickRooms (11-22 일 9 · 같은 규칙 · 빈 days·max = stages.js 기본 31 · 40)
+export function pickRooms(names, nowMs, days, max) {
+  return stages().pickRooms(names, nowMs, days, max)
 }
 
 // ms → «2026-11-01T22:30:05+09:00»(화면 hhmm 이 시간대 변환 없이 T 뒤 두 자리씩 읽음 → KST 로 보냄)

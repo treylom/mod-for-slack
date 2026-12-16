@@ -22,13 +22,14 @@ trap cleanup EXIT
 parse() {
   node --input-type=module -e '
 import fs from "fs"; import path from "path"
-const { parseRoomSpec, pickRooms, threadUrlOf } = await import(process.argv[1])
+const J = await import(process.argv[1]); J.bindStages(await import(process.argv[4])) // 11-22 일 9: 해석 = 이 저장소 src 의 MOD stages.js(서버 NEED 와 같은 파일)
+const { parseRoomSpec, pickRooms, threadUrlOf } = J
 const d = process.argv[2], n = path.basename(d)
 const g = parseRoomSpec(fs.readFileSync(d + "/01-spec.md", "utf8"), n)
 const t = threadUrlOf({ context: fs.readFileSync(d + "/00-context.md", "utf8"), spec: "", progressHead: fs.readFileSync(d + "/02-progress.md", "utf8") })
 const picked = pickRooms([n], Date.parse(process.argv[3] + "+09:00")).length
 console.log("nodes=" + g.nodes.map((x) => x.id + ":" + x.status).join(",") + " edges=" + g.edges.length + " thread=" + t + " picked=" + picked)
-' "$JOBS" "$1" "$NOW"
+' "$JOBS" "$1" "$NOW" "$REPO_ROOT/src/ui/lib/stages.js"
 }
 
 # ── 1. 방 만들기 (양성) ──

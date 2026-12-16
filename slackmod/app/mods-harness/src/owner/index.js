@@ -13,7 +13,7 @@ import { scan, judge as judgeReply, ownerWroteIn } from './lib/replyfirst.js'
 import { withOwnerMention } from './lib/tag.js'
 import { ownerSettings, ownerBound, senderScriptArgs, payloadText } from './lib/settings.js'
 
-// Same two lines in the four lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
+// Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 let optInAnchor
 async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
 let depthAnchor

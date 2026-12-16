@@ -5,7 +5,7 @@
 // Loader rules: one hooks module per plugin and one hook per event per matcher — session.start is held without a
 // matcher by the session lane and with { isInteractive: true } by the ui lane, so this lane uses its own matcher.
 import { TOOL_NAME, toolSettings, checkInput, resultText, failText } from './lib/progress.js'
-// Same two lines in the four lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
+// Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 let optInAnchor
 async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
 

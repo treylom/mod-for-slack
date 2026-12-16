@@ -21,9 +21,10 @@ import os from 'node:os'
 import crypto from 'node:crypto'
 import { execFileSync, execFile } from 'node:child_process'
 import { pathToFileURL, fileURLToPath } from 'node:url'
+import { readApprovals, approvalsOpen, approvalsModel } from './approvals.mjs'
 import { hostAllowed, busyFallback, lastTool, boardModel, boardInputOf, uxOf, maskSecret, maskEntry, maskLive, maskBoard, scrubDeep, kstDay } from './lib.mjs'
 import { makeHandler, keyChecker, cachedJson } from './handler.mjs'
-import { parseRoomSpec, rosterOf, withOwners, pickRooms, jobsModel, threadUrlOf, relink, WORKSPACE_RX, displayNameOf, hideWordsDeep, displayOf, usageOf, closedOf, autoTitle, aboutOf, followTokens, parseFind, parseShow, followupsModel, kstIso, threadTsOf, projgraphModel, kpiRowOf, historyPut, historyOf } from './jobs.mjs'
+import { bindStages, parseRoomSpec, rosterOf, withOwners, pickRooms, jobsModel, threadUrlOf, relink, WORKSPACE_RX, displayNameOf, hideWordsDeep, displayOf, usageOf, closedOf, autoTitle, aboutOf, followTokens, parseFind, parseShow, followupsModel, kstIso, threadTsOf, projgraphModel, kpiRowOf, historyPut, historyOf } from './jobs.mjs'
 import { setupSteps, parseEnvStatus } from './setup.mjs'
 
 // ── 설정 ──
@@ -69,6 +70,9 @@ const OPT = {
   listenWaitMs: Number.isInteger(CONF.listen_wait_ms) && CONF.listen_wait_ms >= 0 ? CONF.listen_wait_ms : 90000,
   // 11-09 «회의 결정 후속» 칸: 할 일 목록 읽기 명령(절대 경로 배열 · 예: ["/usr/bin/python3", "/path/to/tasks-cli"] · 하위 명령 find·show 를 받는 도구) — 없으면 칸 없음(followups = null)
   followups: followOpt(CONF.followups),
+  // 11-10 «승인 카드» 칸: 승인 등록부 폴더(절대 경로 · 읽기만 — requests·claims·revoked·events) — 없으면 지금처럼 approvals = null(«연결 전»·«모름») · 되돌리기 = 이 키 빼기
+  approvalsDir: typeof CONF.approvals_dir === 'string' && path.isAbsolute(exp(CONF.approvals_dir)) ? exp(CONF.approvals_dir) : '',
+  approvalsPollMs: Number.isInteger(CONF.approvals_poll_ms) && CONF.approvals_poll_ms >= 2000 ? CONF.approvals_poll_ms : 30000, // 등록부 다시 읽는 주기(시험만 줄임)
   // 11-09 숫자 칸 하루 1행 기록(③) 파일 = 설정 history_file · 없으면 pid_file 옆 «jobs-history.json»(웹 상태 폴더 · 설정 손 0) · 둘 다 없으면 기록 안 함(history = null)
   historyFile: exp(CONF.history_file || (CONF.pid_file ? path.join(path.dirname(exp(CONF.pid_file)), 'jobs-history.json') : '')),
   historyMs: Number.isInteger(CONF.history_ms) && CONF.history_ms >= 2000 ? CONF.history_ms : 300000, // 보는 사람이 없어도 그날 행을 남기는 주기 · 파일 쓰기 최소 간격(시험만 줄임)
@@ -108,6 +112,8 @@ const NEED = {
   'ui/lib/text.js': ['paneLook', 'segText', 'wrapSegments'],
   'ui/lib/band.js': ['paneLines', 'backHead'],
   'session/core.js': ['labelOk', 'boardRoom', 'boardPath', 'parseBoard', 'boardSummary', 'projectLabel', 'foldBindings', 'parseHidden', 'autoBoardPlaces'],
+  // 11-22 일 9: 방 해석 · 닫힘 · 제목 · 고르기 = MOD stages.js(jobs.mjs 다섯 이름이 bindStages 로 부름) · roomProjectId · currentRoom 은 웹 묶어 보이기 때
+  'ui/lib/stages.js': ['parseStages', 'outcomeClosed', 'roomClosed', 'roomTitle', 'pickRooms'],
 }
 const M = {}
 // FATAL = 고정 코드(handler.mjs FATAL 표)만 — 자세한 오류는 서버 로컬 기록(console.error)으로만, 응답엔 안 실림(10-31 봇 조건 3)
@@ -122,6 +128,7 @@ const SOCKS = new Set() // 열린 연결(끝낼 때 하나씩 «응답 다 보�
 let TIMER = null
 let USAGE_TIMER = null
 let FOLLOW_TIMER = null
+let APPR_TIMER = null
 let HISTORY_TIMER = null
 let STOPPING = false
 // 연결 하나 닫기: 지금 응답이 아직 안 끝났으면 끝날 때까지 기다림 → 다음 요청은 http 층에 안 넘김 → end() = 쌓인 바이트를 다 보낸 뒤 FIN
@@ -168,6 +175,7 @@ async function loadMod() {
       if (f === 'ui/lib/agents.js') HAS_WORKING = typeof mod.workingState === 'function'
     }
     if (Object.isFrozen(M.LOOK) || Object.isFrozen(M.LOOK.stale)) throw new Error('LOOK 이 얼어 있음')
+    bindStages(M) // jobs.mjs 방 해석 · 닫힘 · 제목 · 고르기 = 방금 읽은 stages.js(이름이 빠졌으면 여기서 던져 E_MOD_LOAD)
   } catch (err) {
     FATAL = 'E_MOD_LOAD'
     logLocal('MOD 함수 못 읽음: ' + String(err && err.stack || err))
@@ -372,6 +380,23 @@ async function refreshFollowups() {
     ST.seq += 1
   } catch (e) { logLocal('회의 결정 후속 읽기 실패(마지막 좋은 값 유지): ' + String(e && e.message || e).slice(0, 120)) }
   finally { ST.followBusy = false }
+}
+// ── 11-10 «승인 카드»: 승인 등록부(읽기만) → 아직 안 눌리고 안 거둔 카드 기록 · 기한 판정은 응답 만들 때 «지금»으로(approvals.mjs) ──
+// 못 읽음 = 마지막 값을 붙들지 않고 null(이미 눌린 카드를 «열림»으로 보이느니 «모름») + 로컬 기록(같은 까닭은 한 번만)
+const APPR = { recs: null, cache: new Map(), rev: 0, err: null }
+function refreshApprovals() {
+  if (!OPT.approvalsDir) return
+  let recs = null
+  try { recs = readApprovals(OPT.approvalsDir, APPR.cache); APPR.err = null } catch (e) {
+    const why = String(e && e.code || e && e.message || e).slice(0, 80)
+    if (APPR.err !== why) logLocal('승인 등록부 못 읽음(승인 카드 칸 = 모름): ' + why)
+    APPR.err = why
+  }
+  if (JSON.stringify(recs) !== JSON.stringify(APPR.recs)) { APPR.recs = recs; APPR.rev += 1 }
+}
+function approvalsNow() {
+  if (!OPT.approvalsDir || !APPR.recs) return null
+  return approvalsModel(approvalsOpen(APPR.recs, Date.now()), { roster: ST.roster, names: OPT.botNames, hide: OPT.hideWords })
 }
 function followupsNow() {
   if (!OPT.followups) return null
@@ -724,10 +749,10 @@ function stateJson(q) {
 // 원천 = 위 tick 이 이미 읽은 것만(등록부 · live · 묶음 기록 · 게시판). 판정 = MOD stateOf · projectKeyOf · botShown 주입.
 // 사용량 한도 · 대장 · 승인 대기는 이 서버가 읽지 않음 → null(화면 «모름»).
 function boardJson() {
-  return cachedJson(CACHE, ['board', ST.seq].join('|'), { fatalCode: FATAL || (ST.cfg ? null : 'E_NOT_READY'), log: logLocal, build: () => {
-    const body = boardModel(boardInputOf({ cfg: ST.cfg, entries: boardEntries(),
+  return cachedJson(CACHE, ['board', ST.seq, APPR.rev].join('|'), { fatalCode: FATAL || (ST.cfg ? null : 'E_NOT_READY'), log: logLocal, build: () => {
+    const body = boardModel({ ...boardInputOf({ cfg: ST.cfg, entries: boardEntries(),
       lives: new Map([...ST.lives.values()].map((x) => [x.val.id, x.val])), notePaths: ST.notePaths, boardFiles: ST.boardFiles,
-      bindings: ST.bindings, M, hasWorking: HAS_WORKING, hosts: OPT.hosts, ux: OPT.ux, now: Date.now(), boards: ST.boards }))
+      bindings: ST.bindings, M, hasWorking: HAS_WORKING, hosts: OPT.hosts, ux: OPT.ux, now: Date.now(), boards: ST.boards }), approvals: approvalsNow() }) // 11-10 열린 승인 카드(없으면 null)
     body.commit = COMMIT0 ? COMMIT0.slice(0, 7) : null
     body.working = HAS_WORKING ? 'plugin' : 'web-fallback'
     // 11-03 봇 칸 합의: 봇 칸 display_name(설정 bot_names → 명부 한글 별칭 → MOD 이름 → null) · 응답 글 전체 = 설정 hide_words 가림
@@ -775,7 +800,7 @@ function projgraphNow(board) {
 // 봇·14일 숫자 = /api/board 와 같은 boardModel(같은 원천·같은 판정) · 방 = 회의방 01-spec 의존 그래프 · 사용량·대장·승인·7일 토큰 = null(«연결 전»)
 // 응답 전체 = scrubDeep(글자 칸 전부 safeText) — 덧붙이는 칸 = 링크(thread_url · 허용 꼴만 · relink)뿐(commit·working 도 안 실음)
 function jobsJson() {
-  return cachedJson(CACHE, ['jobs', ST.seq, TEAM.rev].join('|'), { fatalCode: FATAL || (ST.cfg ? null : 'E_NOT_READY'), log: logLocal, build: () => {
+  return cachedJson(CACHE, ['jobs', ST.seq, TEAM.rev, APPR.rev].join('|'), { fatalCode: FATAL || (ST.cfg ? null : 'E_NOT_READY'), log: logLocal, build: () => {
     const board = boardModel(boardInputOf({ cfg: ST.cfg, entries: boardEntries(),
       lives: new Map([...ST.lives.values()].map((x) => [x.val.id, x.val])), notePaths: ST.notePaths, boardFiles: ST.boardFiles,
       bindings: ST.bindings, M, hasWorking: HAS_WORKING, hosts: OPT.hosts, ux: OPT.ux, now: Date.now(), boards: ST.boards }))
@@ -790,6 +815,9 @@ function jobsJson() {
     const fu = followupsNow()
     out.followups = fu ? hideWordsDeep(scrubDeep(fu), OPT.hideWords) : null
     if (fu && out.followups && Array.isArray(out.followups.rooms)) out.followups.rooms.forEach((r, i) => { r.thread_url = fu.rooms[i] ? fu.rooms[i].thread_url : null })
+    // 11-10 «승인 카드» 칸 = 열린 카드(제목 · 요청한 봇 · 올린 때 · 기한 — 명령·해시·경로 없음) · 글자 칸 = scrubDeep · 가림 낱말 · 등록부 설정 없음·못 읽음 = null
+    const ap = approvalsNow()
+    out.approvals = ap ? hideWordsDeep(scrubDeep(ap), OPT.hideWords) : null
     out.usage = TEAM.val ? hideWordsDeep(TEAM.val, OPT.hideWords) : null // 11-04 위 pollUsage 가 읽어 둔 값(요청마다 바깥 호출 0) · 글자 = «#P»·낱말·ISO 뿐
     // 11-09 «봇 · 프로젝트» 줄기(위 projgraphNow · 실패 = 마지막 좋은 값 또는 null) — 글자 칸 = scrubDeep · 가림 낱말(링크 칸 없음)
     out.projgraph = hideWordsDeep(scrubDeep(projgraphNow(board)), OPT.hideWords)
@@ -912,6 +940,7 @@ async function main() {
   pollUsage()
   USAGE_TIMER = setInterval(pollUsage, OPT.usagePollMs)
   USAGE_TIMER.unref()
+  if (OPT.approvalsDir) { refreshApprovals(); APPR_TIMER = setInterval(refreshApprovals, OPT.approvalsPollMs); APPR_TIMER.unref() }
   if (OPT.followups) { refreshFollowups(); FOLLOW_TIMER = setInterval(refreshFollowups, OPT.followups.pollMs); FOLLOW_TIMER.unref() }
   if (OPT.historyFile) { HISTORY_TIMER = setInterval(() => { if (!FATAL && !STOPPING && ST.cfg) jobsJson() }, OPT.historyMs); HISTORY_TIMER.unref() } // 보는 사람 없는 날도 그날 행
   for (const h of OPT.hosts) {
