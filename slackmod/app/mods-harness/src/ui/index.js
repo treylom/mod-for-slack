@@ -50,7 +50,7 @@ import { sessionNameArgv, hereArgv, listWindowsArgv, listSessionsArgv, listClien
 import { pickBackend, TMUX_NAME } from '../lib/window/index.js' // which window tool this session is in (caps.jump)
 // Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 let optInAnchor
-async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
+async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && (expected === await $.session.id() || (await Promise.resolve().then(() => $.state.get({ plugin: 'mod-for-slack', key: 'mh.admitted' })).catch(() => ({}))).value === expected) } return optInAnchor }
 
 const PANE_ID = 'mh'
 const BEAT_MS = 30 * 1000

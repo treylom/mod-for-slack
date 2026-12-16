@@ -3,8 +3,10 @@ import { normalizeEvent, mergeClassicResult, registrationIds } from './bridge.js
 import { PROMPT_RUNNER_TIMEOUT_MS, toolRunnerTimeoutMs } from './budget.js';
 // Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 // A reload after /clear runs register() again and the pin starts over under the new id: then mh-optin's admission of this very process ('mh-optin'.'admitted' = launch id, 내부 작업 기록) stands in for the id match.
+// 12-17: so does this plugin's own 'mh.admitted' (= launch id), which the session lane writes right after a swap (/clear · /resume ·
+// /branch · rewind) in a module that was opted in — the public bundle has no mh-optin, and a plugin update asks for that reload.
 let optInAnchor
-async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
+async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && (expected === await $.session.id() || (await Promise.resolve().then(() => $.state.get({ plugin: 'mod-for-slack', key: 'mh.admitted' })).catch(() => ({}))).value === expected) } return optInAnchor }
 let laneRegistered = false;
 let finalized = false;
 let registrationErrors = ['common-register-not-finalized'];

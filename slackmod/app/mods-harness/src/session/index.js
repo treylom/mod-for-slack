@@ -74,7 +74,7 @@ import { policyStatOk, policyDocPath, extractInboundPolicy, childPolicyBlock, in
 import { jevEffortConfig, effortAskCheck, effortRequest, decideEffort, chooseEffort, effortReplyLine, effortRecord, effortRecordLine, JEV_EFFORT_RECORD } from './lib/jeveffort.js'
 // Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 let optInAnchor
-async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
+async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && (expected === await $.session.id() || (await Promise.resolve().then(() => $.state.get({ plugin: 'mod-for-slack', key: 'mh.admitted' })).catch(() => ({}))).value === expected) } return optInAnchor }
 
 const TOOL_SPAWN = 'spawn_child'
 const TOOL_LIST = 'list_children'
@@ -2508,6 +2508,7 @@ function isMine(e) {
 const USAGE_REF = { plugin: 'mod-for-slack', key: 'mh.usage' }      // written by the ui lane (G7 running totals)
 const REGID_REF = { plugin: 'mod-for-slack', key: 'mh.registryId' }  // read by the ui lane to join live state
 const PANEL_ORDER = { plugin: 'mod-for-slack', key: 'mh.panelOrder' } // 10-20 패널 ✕: written by the ui lane's 닫기 press, taken here
+const ADMITTED_REF = { plugin: 'mod-for-slack', key: 'mh.admitted' } // 12-17: launch id carried over a session swap (every lane's optedIn reads it)
 
 export function register(on, options) {
   optInAnchor = undefined
@@ -2515,6 +2516,20 @@ export function register(on, options) {
   dispatchFails = { failed: 0, at: 0, reason: '' }
   if (sweepTimer) { try { sweepTimer.cancel() } catch (err) { /* already stopped */ } }   // a hot reload registers again
   sweepTimer = null
+  // 12-17 (주인 «플러그인 업데이트 이후, mod for slack 이 꺼져버리는 버그»): /clear · /resume · /branch · a rewind move this same
+  // launched process onto a new session id. A later reload — a plugin update asks for /reload-plugins — runs register() again and
+  // every lane's optedIn() asks again under that id: the id no longer matches MODS_HARNESS_SESSION_ID, and the public bundle has no
+  // mh-optin to vouch for the process (its rename table drops that read), so the whole harness went quiet until a restart.
+  // The module that is opted in carries it over the swap itself: right after the new session is bound it writes the launch id
+  // into this plugin's own $.state (only this plugin can write it · a reload keeps it). A nested `claude -p` is another process:
+  // it never sees this module's swap and its state starts empty, so it stays refused. A module that was not opted in writes nothing.
+  on('session.load', async ($, e, next) => {
+    const swapped = await next(e)
+    try {
+      if (await optedIn($)) await $.state.set(ADMITTED_REF, await $.env.get('MODS_HARNESS_SESSION_ID'))
+    } catch (err) { /* not carried: a reload after this swap leaves the harness off until the next start, as before */ }
+    return swapped
+  }).catch(($, e, next) => next(e))   // never holds a swap back: a failure here lets the swap run (next.called replays it)
   on('session.start', async ($, e, next) => {
     let opted
     try { opted = await optedIn($) } catch (err) { opted = null }

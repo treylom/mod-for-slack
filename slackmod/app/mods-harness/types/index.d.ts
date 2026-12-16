@@ -4,6 +4,9 @@ declare module 'claude-code' {
   interface PluginState {
     'mod-for-slack': {
       // ── session lane (src/session/) ──
+      // 12-17: the launch id (MODS_HARNESS_SESSION_ID) this process ran under, written right after a session swap (/clear ·
+      // /resume · /branch · rewind) by a session lane that was opted in; every lane's optedIn() accepts it after a reload.
+      'mh.admitted': string | null
       // This session's registry id when it differs from $.session.id() (child launched with a preset id).
       'mh.registryId': string | null
 

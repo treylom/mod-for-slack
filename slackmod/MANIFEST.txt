@@ -1,7 +1,7 @@
-mod-for-slack bundle slackmod-20261217-5914942-b19fd9a7
-harness commit: 5914942ea462d16b46080ae8e0f1bb15bbf2f7ae
+mod-for-slack bundle slackmod-20261217-a51bb03-b19fd9a7
+harness commit: a51bb0358636e63fcb9f2590ae9d8c1b420cbf81
 bridge commit: 19fd9a703d78281da44cd7db661b8a03f26a1e45
-built: 2026-12-17 04:29:22 +0900
+built: 2026-12-17 07:10:19 +0900
 claude code pin: 2.1.318
-scrub: {"binary_skipped": 14, "changed": 94, "counts": {"BOT": 601, "CHILD": 68, "HOST": 6, "LEDGER": 33, "MSGNO": 10, "OWNER": 253, "PATH": 10, "PROJ": 1, "SLACKID": 15, "SLACKIDLINE": 2, "SPEC": 152, "TEAM": 8, "TERM": 16}, "files": 194, "mode": "write"}
+scrub: {"binary_skipped": 14, "changed": 94, "counts": {"BOT": 601, "CHILD": 68, "HOST": 6, "LEDGER": 33, "MSGNO": 10, "OWNER": 254, "PATH": 10, "PROJ": 1, "SLACKID": 15, "SLACKIDLINE": 2, "SPEC": 152, "TEAM": 8, "TERM": 16}, "files": 194, "mode": "write"}
 scanners: port/scan-traces.sh

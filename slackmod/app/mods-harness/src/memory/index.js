@@ -12,7 +12,7 @@ import { describeTool, toolKey } from './lib/describe.js'
 import { memorySettings, toolPrefix, recallToolNames, RECALL_TOOL, buildQuery, cleanQuery, newTaskMoment, markSeen, recallItems, mergeTop, convoArgv, convoItems, formatRecall, nudgeLine, hasSpawnTool, fsWriteRefusal, guardArgv, guardVerdict, fetchRefusal, fetchArgv, fetchVerdict, slackTsFromMs, feedbackArgv, feedbackNotes, childRule, threadFirst, threadTagOf, CHILD_WRITE_TOOLS, rootOf, childWriteLine, toolWritePath, childTargetVerdict, memoryBashVerdict } from './lib/recall.js'
 // Same two lines in the six lane files: the validator follows $ only into same-file functions. The first call pins the verdict for this process (a later /clear changes the session id, the launcher's does not).
 let optInAnchor
-async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && expected === await $.session.id() } return optInAnchor }
+async function optedIn($) { if (optInAnchor === undefined) { const bot = await $.env.get('MODS_HARNESS_BOT'); const expected = await $.env.get('MODS_HARNESS_SESSION_ID'); optInAnchor = Boolean(bot) && Boolean(expected) && (expected === await $.session.id() || (await Promise.resolve().then(() => $.state.get({ plugin: 'mod-for-slack', key: 'mh.admitted' })).catch(() => ({}))).value === expected) } return optInAnchor }
 // Pilot pin (봇 재검 10-18 · 봇 ②): with same-name copies only the first copy's hooks run. A launcher that sets
 // MODS_HARNESS_MEM_ROOT to the copy it loads makes any other copy of this lane stay off — order is not trusted.
 let pinAnchor

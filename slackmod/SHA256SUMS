@@ -1,4 +1,4 @@
-30adf12562962c8161472363bc7d40e46a00e4323bbc78cb642e0c1d3ae8d2fe  ./MANIFEST.txt
+0370d9520aa14f83f5957aa2b297af7fa7f5f80e39a1caef2dc2fade0c5aad12  ./MANIFEST.txt
 8ccc0a5cee572f8c27c7a916b73bb6f9406da68bf23a5bf2eb346368e37a593a  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
 9109a70b164b9abe881ca98ebde2d8a3ca4bacbcaf6d3907caa5ba8aa265133c  ./app/channel-server/BRIDGE-SOURCE.txt
@@ -100,7 +100,7 @@ abf16c5b8c154eb002a1f8b0c83f15e6ed312373f9e063fd0c9ec3d9f6a5f4cb  ./app/mods-har
 1fa2d073043455acc709a01a79715dd4bfcfd4e425c6c478e18f7807375c1598  ./app/mods-harness/src/hooks-port/budget.py
 332ad9078c0981f171e45502e78b461eebff20da723690935bdfe58c353d503c  ./app/mods-harness/src/hooks-port/catalog.js
 a89f85799e07383f1c3af34142519e2d061f91e9e6482d83f1df1fb02f0f1836  ./app/mods-harness/src/hooks-port/detector.py
-6a3b8913df26e3047abdb1bacdd13fa911bd4c7e96af1256d210022db4ad7460  ./app/mods-harness/src/hooks-port/index.js
+217d96e42f1bc5b7edabf814e83544b8f229a0a5d883b454504f7e63d39e70f6  ./app/mods-harness/src/hooks-port/index.js
 0cc4a96137d9e9743aa037ccd16bbdd23fbd753e5e75ccc9c6cab873d957db2c  ./app/mods-harness/src/hooks-port/inventory.py
 3cf8df8bb3512b0194b342c5ef5795e5ddd98df3ad350b57ca2c6c74c0fbd07d  ./app/mods-harness/src/hooks-port/journal.py
 fa03351500a0e9a3931d858df3caeae8b5319c1f259afe190067fd899a4d9570  ./app/mods-harness/src/hooks-port/pilot/api_spend.py
@@ -122,7 +122,7 @@ e39d65294ad4ce7e6a5a88cc1cb5d69e4baad5c011e815213064f82dede1fb93  ./app/mods-har
 58aba7a3448cfa4ca4d295809f642e99970f844895e151e82928f2708c08f9b1  ./app/mods-harness/src/lib/window/index.js
 f0eb08ece9820dfbb63a5d18ed3b6996d671d0985158ee5bfc485d7bedf3b60d  ./app/mods-harness/src/lib/window/none.js
 5acd507bd87f6b2a953f7cb739090e2e620fb6a6dc7f45c60e7909b05536932f  ./app/mods-harness/src/lib/window/tmux.js
-6ad2ec4170e773e8dcb9c7cbcfa2a6b04d587a7f8b17420859339b4151686de2  ./app/mods-harness/src/memory/index.js
+4416c1f7a81dab787d0cabb2242d6807ee24fa3ecc2fe893171549d7511217e6  ./app/mods-harness/src/memory/index.js
 9121d477ab8f68681344c531b7638030111feceaf9d351f4b958236e598a5251  ./app/mods-harness/src/memory/lib/bashwrite.js
 7a1e9625d2e31e0604dbee92a2c1fd07f59f3bbca6f2d74320a46236b8a34676  ./app/mods-harness/src/memory/lib/describe.js
 96cb51703393fb489daef45eeb0915d7623a4bcde42f6c1dd411f9e4f9898795  ./app/mods-harness/src/memory/lib/handoff.js
@@ -135,7 +135,7 @@ b22fcb5aef010e99dae10da4b47121fdaa42cc513628b59f9a4f68968c3a42ca  ./app/mods-har
 893c3a421d2849a854c545afd0ebda8bb8a3e3e74c01860f1c08ffdb7dcadc80  ./app/mods-harness/src/memory/scripts/project_context.py
 d6442c3274b918bcf96ae37b9f220d2fc8a35e3759c2ac26f53ef06a418dc8f6  ./app/mods-harness/src/memory/scripts/write_target.py
 b2cc2ee8ef092dff324f2a1c53f3189b127273e83f7f1ee242c8ee17a40209af  ./app/mods-harness/src/owner/count.mjs
-89a7c7e9aeef2a2714ed96551f179a561bf632cb07e8c0f6f8d9335e0352284f  ./app/mods-harness/src/owner/index.js
+878b8939c1ae2dd838c195ce149ac9f9eb121d15e6896a0de91eb899cbf6c81b  ./app/mods-harness/src/owner/index.js
 fc6e2e647e1d9a4b7ed739d7a1f20bdcf2d7b23f96015c0dedf473923ce7f2fe  ./app/mods-harness/src/owner/lib/promise.js
 193d927ed713ad2dd7f0a1c51cf0d170f2b02742954d37419309285b33718528  ./app/mods-harness/src/owner/lib/replyfirst.js
 2f9f7678ffa7f131aaf32822a637927858afa9a5b9e7e970d09dc6e2dc021b13  ./app/mods-harness/src/owner/lib/settings.js
@@ -143,7 +143,7 @@ fc6e2e647e1d9a4b7ed739d7a1f20bdcf2d7b23f96015c0dedf473923ce7f2fe  ./app/mods-har
 0f940b5f3010266730c2514daec8bb1b989afa9bfc0805c53c591de8eba61c60  ./app/mods-harness/src/session/bind.mjs
 d487330ea72131852ec7830cfbb6c050cc4e54a3ca5288952a88344606fc999b  ./app/mods-harness/src/session/child-slack-mcp.mjs
 d79ed80e02690b47ed6dc298279dcad776c63932bb6ce9f4e87766c2a1360174  ./app/mods-harness/src/session/core.js
-abaa0b5ea3139112d9e57d3fd19b43383928b799942bbd6bbe0b2df367d251ef  ./app/mods-harness/src/session/index.js
+6039907f6dbb639d9d68d4f93d3dfc92e8b5b04842451980afebf44bb64a0e06  ./app/mods-harness/src/session/index.js
 46b924c7bf8e5027810841239e54b13c8fb7ec91a6ca29c6f0912d73f9c869e8  ./app/mods-harness/src/session/lib/chanroute.js
 36cf178b455d37247585c3e7fccf47218ab3ca6e63a1e837101c9d2e4b60a380  ./app/mods-harness/src/session/lib/clear.js
 93b452c1b9a1fb727ac99b623fc4668b773bb5b2eb8509f5050e904429bf6e50  ./app/mods-harness/src/session/lib/fresh-restart.sh
@@ -157,9 +157,9 @@ b6199c1c00a587db42be872a1fde0b435f12a315caaa54ae2de320f95b31c190  ./app/mods-har
 c4bb05725265ee39c850609cfbea5ae360e63d47653bca77fc588e7ae5a446ae  ./app/mods-harness/src/session/lib/tree.js
 aace41b59940c9fdc02cfdd7efd1449b3fc7435c436d31f9a844fac41cf54963  ./app/mods-harness/src/slack-auto/slack-auto.sh
 41f90ca4254a4a2b503c5af92570f3a7779de5ee56603085ccfce4e0e473b4e2  ./app/mods-harness/src/slack-auto/slack_auto.py
-ae548bb7e3b405838da933124df8c2cfefd71248639b7afd11a4365a59ae3df8  ./app/mods-harness/src/tools/index.js
+a2be5a41a2672eae1f962737637b4a1529f926890599198c0692ff19c0426b89  ./app/mods-harness/src/tools/index.js
 e51f37368c50bc1be5443fcdb174a573c93b0e93c5a116115391541d3537930d  ./app/mods-harness/src/tools/lib/progress.js
-59ee145dc0390d6adfb70d2daff8cc61de589c70d8a452c86473a07a1bd267f6  ./app/mods-harness/src/ui/index.js
+73345b1f68bde48a8c07be40d4b88538040f598f22960761092ca374af126294  ./app/mods-harness/src/ui/index.js
 08e592fc42c978f0a4107775d61d71aef2e6be161da7d9eddfde59ef8d5ede10  ./app/mods-harness/src/ui/lib/accounts.js
 002a545382a97b9bf4d483ff3796ab3b271a76a6e79c007e3f9c7e598b2b2b3e  ./app/mods-harness/src/ui/lib/agents.js
 12945bcd8c8943401e98cc0969cf5a85ae40ce4f09493330f312b0bdfe2d07cd  ./app/mods-harness/src/ui/lib/band.js
@@ -194,7 +194,7 @@ e870320c602dec4c81b416244d1b8edce02c0fb0b5f36c4c619e199411a87fe8  ./app/mods-har
 5d9576a1e463a79182d0b584d34381f2e557ac67c2df324ba705e17f0a1ebc56  ./app/mods-harness/tools/web-board/server.mjs
 0452b5af46d43dc40f55da21be8772282d555a59d4535ed7d9d450128e45b23e  ./app/mods-harness/tools/web-board/setup.mjs
 1e8ee42064c0d0e1d9fa14d6f358026f6ffa172a0dad0562d0e24ab0ffe097f2  ./app/mods-harness/tools/web-board/web.example.json
-6d41eec33d0d6e28a2ea6ea80e1a8132601cd42fd67965ccd8f774467af27ce8  ./app/mods-harness/types/index.d.ts
+9bb7ac9744e6326207c51501afdc1e84a2686bf8041ec60af6a8377611239217  ./app/mods-harness/types/index.d.ts
 77cfc77806d8b0af03708ce15b5a32dfdc1c86a0c3d0d6098f1c35744052a656  ./bin/slackmod
 948ee869a0e3862680107e846e63e396bf141eaaeaf281b522fdccd18be5c273  ./config.example.json
 6fa59dff6a2bfb361decabd4e2d2ee617853197f657273db7921cc54ecace434  ./hooks/pass.sh
