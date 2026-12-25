@@ -15,7 +15,7 @@ Each mod-for-slack bot uses its own Slack app. Two bots means two apps (if two b
 
 ## 1. Create the app from the manifest
 
-1. Open <https://api.slack.com/apps> and click **Create New App**.
+1. Open <https://api.slack.com/apps> and click **Create New App**. If your account has no app yet, the button says **Create an App**.
 
    ![The Create New App button at the top right of Your Apps](img/slack-app/01-create-new-app.png)
 
@@ -28,7 +28,8 @@ Each mod-for-slack bot uses its own Slack app. Two bots means two apps (if two b
 
    ![Manifest pasted and workspace picked (workspace name and logo hidden)](img/slack-app/03-manifest-and-workspace.png)
 
-4. When the review shows 8 permissions and 2 events, click **Create**.
+4. When the review shows 8 permissions and 2 events, click **Create**. If the button says **Create and Install**, the install permission page opens right after you click it. Clicking **Allow** there also completes the install step in section 3, so after section 2 you only need to copy the bot token in section 3.
+   - If a **Go to App Settings** button appears after you click Allow, click it to open the app settings.
 
    ![Review your app — What it can do in Slack (8) · What it can respond to in Slack (2)](img/slack-app/04-review-and-create.png)
 

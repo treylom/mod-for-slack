@@ -37,7 +37,7 @@ printf '%s' "$all" | grep -qE '(로|에) ?이(습니다|고 |지 않)|이지 않
 
 # ② install.sh list = plan.py list · unknown → rc 2
 EN="$(sed -n 's/^SECTIONS="\(.*\)"$/\1/p' "$ENTRY")"
-[ "$EN" = "$NAMES" ] && ok "② install.sh SECTIONS = plan.py SECTION_NAMES ($(printf '%s' "$EN" | wc -w | tr -d ' ') names)" || no "② lists differ: install.sh «$EN» · plan.py «$NAMES»"
+[ "$EN" = "$NAMES" ] && ok "② install.sh SECTIONS = plan.py SECTION_NAMES ($(printf '%s' "$EN" | wc -w | tr -d ' ') names)" || no "② lists differ: install.sh «${EN}» · plan.py «${NAMES}»"
 out="$("$BASHX" "$ENTRY" --section nope --no-launch 2>&1)"; rc=$?
 [ $rc -eq 2 ] && printf '%s' "$out" | grep -q '^모르는 칸 이름: nope' && ok "② install.sh --section nope → rc 2 «모르는 칸 이름» (before the base check)" || no "② section nope rc=$rc: $(printf '%s' "$out" | head -2)"
 

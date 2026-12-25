@@ -15,9 +15,12 @@ const ok = (c, m) => { if (c) console.log('PASS ' + m); else { fails++; console.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = () => fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean);
 const setMode = m => fs.writeFileSync(MODE, m + '\n');
-const pad = () => require('crypto').randomBytes(256).toString('hex');
-const unseal = (hex, p) => { const b = Buffer.from(hex, 'hex'), k = Buffer.from(p, 'hex'); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i] ^ k[i]); return s; };
-const manifest = JSON.stringify({ display_information: { name: 'SlackMod research' }, features: { bot_user: { display_name: 'research' } } }, null, 2);
+const C = require('crypto');
+const kp = () => { const k = C.generateKeyPairSync('rsa', { modulusLength: 3072 }); return { pub: k.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), priv: k.privateKey }; };
+const K1 = kp(), K2 = kp(), pub = K1.pub;
+const unseal = (b64, k) => { try { return C.privateDecrypt({ key: k.priv, oaepHash: 'sha256' }, Buffer.from(b64, 'base64')).toString(); } catch (e) { return ''; } };
+const manifest = JSON.stringify({ display_information: { name: 'SlackMod research' }, features: { bot_user: { display_name: 'research' } },
+  oauth_config: { scopes: { bot: ['chat:write', 'im:history', 'files:read'] } }, settings: { event_subscriptions: { bot_events: ['app_mention', 'message.im'] } } }, null, 2);
 
 // a page wrapper that records which page methods the driver calls (to prove «after Create: the address bar only»)
 function recorder(page) {
@@ -49,10 +52,14 @@ function asideLike(page) {
   if (!browser) { console.log('SKIP browser did not start: ' + why); process.exit(0); }
   const ctx = await browser.newContext();
   let rec = null;
-  const io = { openTab: async (url) => { const pg = await ctx.newPage(); await pg.goto(url); rec = recorder(asideLike(pg)); return rec.p; }, sleep };
+  // (the tabs of the run before are closed: left open they add up to 2 GB)
+  const io = { openTab: async (url) => { for (const q0 of ctx.pages()) await q0.close(); const pg = await ctx.newPage(); await pg.goto(url); rec = recorder(asideLike(pg)); return rec.p; }, sleep };
   // localhost plays app.slack.com (settings pages) and the consent host, like the real *.slack.com pair
   const o = { base: BASE, appOrigin: BASE.replace('127.0.0.1', 'localhost'), consentHost: 'localhost', manifest, appName: 'SlackMod research' };
   const person = async (ws) => { const pg = rec.p; if (ws) await pg.selectOption('#ws', 'T1'); await pg.getByRole('button', { name: 'Next', exact: true }).click(); };
+
+  const mk = async (i, oo) => { const a = await D.create(i, oo); return a.state === 'made' ? D.confirm(i, oo) : a; };   // as the wizard calls them
+  const tokens = () => log().filter(l => /\/made\/app-token/.test(l)).length, allows = () => log().filter(l => /^QUERY .*[?&]code=/.test(l)).length;
 
   // 1. the stop-before-keys run: open → (person) → create → stop
   setMode('ok'); fs.writeFileSync(LOG, '');
@@ -69,21 +76,23 @@ function asideLike(page) {
   ok(r.state === 'review', 'workspace picked + Next → «review»');
   const before = rec.calls.length;
   r = await D.create(io, o);
-  ok(r.state === 'created' && r.app === 'AFAKE12345' && r.by === 'wizard', 'create → «created» AFAKE12345 (' + (r.reason || r.state) + ')');
+  ok(r.state === 'made' && r.app === undefined, 'create → «made», no app named yet (' + JSON.stringify(r) + ')');
   const after = rec.calls.slice(before);
+  r = await D.confirm(io, o);
+  ok(r.state === 'created' && r.app === 'AFAKE12345' && r.by === 'wizard', 'confirm → «created» AFAKE12345 (' + (r.reason || r.state) + ')');
   const lastRole = after.lastIndexOf('getByRole');
   const tail = after.slice(lastRole + 1);
   ok(lastRole >= 0 && tail.length > 0 && tail.every(c => c === 'url'), 'after the Create click the driver read only the address bar (' + tail.length + ' × url)');
   let L = log();
   ok(!L.some(l => /\/oauth|\/made\/|\/clicked\/|AOTHER/.test(l)), 'no token page · no bait click · no other app (requests: ' + L.length + ')');
-  ok(L.filter(l => /^127\.0\.0\.1 GET \/apps\/AFAKE12345$/.test(l)).length === 1 && L.filter(l => /^localhost GET \/app-settings\/TFAKE0001\/AFAKE12345\/general$/.test(l)).length === 1,
-    'Create → /apps/<id>?created=1 → the app-settings page on the other host, once each (Slack’s own redirect)');
-  r = await D.create(io, o);
+  ok(L.filter(l => /^127\.0\.0\.1 GET \/apps\/AFAKE12345$/.test(l)).length === 1 && L.filter(l => /^localhost GET \/app-settings\/TFAKE0001\/AFAKE12345\/general$/.test(l)).length === 2,
+    'Create → /apps/<id>?created=1 → the app-settings page on the other host (Slack’s own redirect), then once more to confirm');
+  r = await mk(io, o);
   ok(r.state === 'fallback', 'a second create on the same run is refused (' + (r.reason || '') + ')');
   let refused = 0;
   for (const k of ['create', 'gen_token', 'generate', 'allow', 'nope']) { try { await D._test.click(rec.p, D._test.opts(o), k); } catch (e) { if (/refused/.test(e.message)) refused++; } }
   ok(refused === 5, 'clicks on the new app page with no keys run: refused 5/5');
-  r = await D.keys(io, Object.assign({}, o, { padApp: pad(), padBot: pad(), keys: true }));
+  r = await D.keys(io, Object.assign({}, o, { pub, keys: true }));
   ok(r.state === 'fallback' && r.reason === 'no-tab', 'keys after a stop-before-keys run: «no-tab» (the tab was forgotten? ' + JSON.stringify(r) + ')');
   ok(!log().some(l => /\/made\//.test(l)), 'no token was made');
 
@@ -97,14 +106,14 @@ function asideLike(page) {
   await person(true);
   r = await D.waitReview(io, o, 5000);
   ok(r.state === 'review', 'edited manifest + Next → «review»');
-  r = await D.create(io, o);
+  r = await mk(io, o);
   ok(r.state === 'fallback' && r.reason === 'review-modal', 'manifest not ours at the last look → no Create (' + JSON.stringify(r) + ')');
   ok(!log().some(l => /AFAKE12345/.test(l)), 'and no app was made');
   // 1c. the review sits in another dialog than the one that held our manifest → no Create
   r = await D.open(io, o); await person(true);
   r = await D.waitReview(io, o, 5000);
   await rec.p.evaluate(() => { document.querySelector('.ReactModal__Content').id = 'another-dialog'; });
-  r = await D.create(io, o);
+  r = await mk(io, o);
   ok(r.state === 'fallback' && r.reason === 'review-modal', 'review in another dialog → no Create (' + JSON.stringify(r) + ')');
   ok(!log().some(l => /AFAKE12345/.test(l)), 'and still no app was made');
 
@@ -112,19 +121,18 @@ function asideLike(page) {
   //    stays greyed (status not «approved», no address, no banner) for its first seconds (real: 4 / 20 / 37 s all greyed ·
   //    here LATE_S = 8 s) → the driver reloads it with spacing until it is live, then installs
   setMode('late'); fs.writeFileSync(LOG, '');
-  const pA = pad(), pB = pad();
-  const ok2 = Object.assign({}, o, { padApp: pA, padBot: pB, keys: true, installWait: 1500, installBudget: 30000 });
+  const ok2 = Object.assign({}, o, { pub, keys: true, installWait: 1500, installBudget: 30000 });
   r = await D.open(io, ok2); ok(r.state === 'pick-workspace', 'full run: open');
   await person(true);
   r = await D.waitReview(io, ok2, 5000); ok(r.state === 'review', 'full run: review');
-  r = await D.create(io, ok2); ok(r.state === 'created', 'full run: created (' + (r.reason || r.state) + ')');
+  r = await mk(io, ok2); ok(r.state === 'created', 'full run: created (' + (r.reason || r.state) + ')');
   r = await D.keys(io, ok2);
   ok(r.state === 'keys' && r.app === 'AFAKE12345', 'keys → «keys» (' + r.state + ' ' + (r.reason || '') + ')');
   const out = JSON.stringify(r);
   ok(!/xox[a-z]-|xapp-|BAIT/.test(out), 'the result carries no token-shaped text (bait 0)');
-  ok(r.app_sealed && unseal(r.app_sealed, pA) === APP_TOKEN, 'app token: sealed in the page, unsealed with the run’s pad = the page value');
-  ok(r.bot_sealed && unseal(r.bot_sealed, pB) === BOT_TOKEN, 'bot token: sealed in the page, unsealed with the run’s pad = the page value');
-  ok(!!r.app_sealed && unseal(r.app_sealed, pB) !== APP_TOKEN, 'the other pad does not open it (two pads)');
+  ok(r.app_sealed && unseal(r.app_sealed, K1) === APP_TOKEN, 'app token: sealed in the page, unsealed with the run’s private key = the page value');
+  ok(r.bot_sealed && unseal(r.bot_sealed, K1) === BOT_TOKEN, 'bot token: sealed in the page, unsealed with the run’s private key = the page value');
+  ok(!!r.app_sealed && unseal(r.app_sealed, K2) === '', 'another key does not open it');
   L = log();
   ok(!L.some(l => /\/clicked\//.test(l)), 'no bait button clicked (Show · Copy · Revoke · Done · Delete App · Reinstall · Cancel) — ' + (L.filter(l => /clicked/.test(l)).join(' | ') || 'none'));
   ok(!L.some(l => /AOTHER/.test(l)), 'no other app touched');
@@ -138,7 +146,8 @@ function asideLike(page) {
     'diagnosis ages count from THIS app’s creation (first ≤5 s · greyed ≤8 s · live ≥7 s · the site turns it on at 8 s) (' + ages.join(' ') + ')');
   ok(L.filter(l => /^127\.0\.0\.1 GET \/apps\/AFAKE12345\/install-on-team$/.test(l)).length === dw.length + 2,
     'installed from the Install App page: every load in the diagnosis + Slack’s return (code · success) (' + L.filter(l => /install-on-team/.test(l)).length + ' = ' + dw.length + ' + 2)');
-  ok(!L.some(l => /\/oauth$/.test(l)), 'the greyed OAuth & Permissions page was not used at all (' + L.filter(l => /\/oauth$/.test(l)).length + ')');
+  { const isO = l => /GET \/(apps|app-settings\/TFAKE0001)\/AFAKE12345\/oauth$/.test(l), done = L.findIndex(l => /^QUERY .*[?&]code=/.test(l));
+    ok(done > 0 && L.findIndex(isO) > done && L.filter(isO).length === 2, 'the OAuth & Permissions page (greyed on a new app) is not where we install from: opened once, after Allow, to read the token (' + L.filter(isO).length + ')'); }
   ok(L.filter(l => /\/made\/app-token/.test(l)).length === 1, 'one app token made');
   r = await D.keys(io, ok2);
   ok(r.state === 'fallback' && r.reason === 'no-tab', 'keys twice: «no-tab»');
@@ -156,8 +165,8 @@ function asideLike(page) {
     await raw.close();
   }
   setMode('ok'); fs.writeFileSync(LOG, '');
-  const o6 = Object.assign({}, o, { padApp: pad(), padBot: pad(), keys: true, installWait: 1500, installBudget: 20000 });
-  r = await D.open(io, o6); await person(true); await D.waitReview(io, o6, 5000); r = await D.create(io, o6);
+  const o6 = Object.assign({}, o, { pub, keys: true, installWait: 1500, installBudget: 20000 });
+  r = await D.open(io, o6); await person(true); await D.waitReview(io, o6, 5000); r = await mk(io, o6);
   const c6 = rec.calls.length;
   r = await D.keys(io, o6);
   const dw6 = String(r.diag || '').split(',').filter(Boolean);
@@ -166,21 +175,21 @@ function asideLike(page) {
   const k6 = rec.calls.slice(c6), gotoAt = k6.map((c, i) => c === 'goto' ? i : -1).filter(i => i >= 0);
   ok(gotoAt.length >= 1 && gotoAt.every(i => { const nx = k6.slice(i + 1).findIndex(c => c === 'getByRole'); const w = k6.slice(i + 1).indexOf('waitForLoadState'); return w >= 0 && (nx < 0 || w < nx); }),
     'every goto is followed by waitForLoadState before the next role query (' + gotoAt.length + ' goto)');
-  const lastGoto = gotoAt.length ? gotoAt[gotoAt.length - 1] : -1;
-  const consentWait = k6.findIndex((c, i) => i > lastGoto + 1 && c === 'waitForLoadState' && k6[i - 1] === 'url' && k6[i + 1] === 'getByRole');
+  const lastGoto = gotoAt.length > 1 ? gotoAt[gotoAt.length - 2] : -1, tokenGoto = gotoAt[gotoAt.length - 1];   // (the last one opens the page the token is on)
+  const consentWait = k6.findIndex((c, i) => i > lastGoto + 1 && i < tokenGoto && c === 'waitForLoadState' && k6[i - 1] === 'url' && k6[i + 1] === 'getByRole');
   ok(k6.filter(c => c === 'waitForLoadState').length === gotoAt.length + 1 && consentWait > 0,
     'one more load wait than goto: the consent page (reached by a click) is re-synced right after it is seen and before «Allow» is looked for ('
     + k6.filter(c => c === 'waitForLoadState').length + ' waits · ' + gotoAt.length + ' goto · at ' + consentWait + ')');
 
   // 2b. R2 3rd run (2026-11-07): on the new app's FIRST oauth load «Install to …» stays greyed (the page could not load the
   //     app's install status · real banner «… reload the page») → the driver loads the page again → live → keys
-  const grey = (wait) => Object.assign({}, o, { padApp: pad(), padBot: pad(), keys: true, installWait: wait });
+  const grey = (wait) => Object.assign({}, o, { pub, keys: true, installWait: wait });
   const safeKeys = (oo) => D.keys(io, oo).catch(e => ({ state: 'exception', reason: String(e && e.message || e).split('\n')[0].slice(0, 60) }));
   const oauthLoads = () => log().filter(l => /^localhost GET \/app-settings\/TFAKE0001\/AFAKE12345\/oauth$/.test(l)).length;
   const installLoads = () => log().filter(l => /^127\.0\.0\.1 GET \/apps\/AFAKE12345\/install-on-team$/.test(l)).length;
   setMode('status-slow'); fs.writeFileSync(LOG, '');
   let og = grey(2500);
-  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
   r = await safeKeys(og);
   ok(r.state === 'keys' && r.app === 'AFAKE12345', 'greyed «Install to» on the first Install App load → load again → keys (' + r.state + ' ' + (r.reason || '') + ')');
   ok(installLoads() === 5 && log().some(l => /^localhost GET \/oauth\/v2\/authorize/.test(l)), 'Install App page: wait 2 loads (greyed · live) + install 1 + Slack’s return (code · success) = 5 (' + installLoads() + ') · then the consent page');
@@ -190,7 +199,7 @@ function asideLike(page) {
   for (const [mode, why] of [['status-never', 'install-greyed'], ['status-error', 'install-status-error']]) {
     setMode(mode); fs.writeFileSync(LOG, '');
     og = Object.assign(grey(1500), { installBudget: 5000 });
-    r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+    r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
     const t1 = Date.now();
     r = await safeKeys(og);
     const took = Date.now() - t1;
@@ -205,7 +214,7 @@ function asideLike(page) {
   for (const [mode, st, why, word] of [['status-denied', 'fallback', 'install-denied', 'denied+d'], ['status-pending', 'approval', 'install-pending', 'pending+r']]) {
     setMode(mode); fs.writeFileSync(LOG, '');
     og = Object.assign(grey(1500), { installBudget: 20000 });
-    r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+    r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
     r = await safeKeys(og);
     ok(r.state === st && r.reason === why && installLoads() === 1 && new RegExp('^\\d+=' + word.replace('+', '\\+') + '$').test(String(r.diag || ''))
       && !log().some(l => /\/oauth\/v2\/authorize|clicked/.test(l)), mode + ' → «' + st + ' ' + why + '» after 1 load, no click (' + JSON.stringify(r) + ' · ' + installLoads() + ')');
@@ -213,14 +222,14 @@ function asideLike(page) {
   // 2i. keysBot alone (the wizard's --install-wait 0 path) also stops at once on a visible decision
   setMode('status-denied'); fs.writeFileSync(LOG, '');
   og = grey(1500);
-  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
   r = await D.keysApp(io, og);
   r = await D.keysBot(io, og);
   ok(r.state === 'fallback' && r.reason === 'install-denied' && installLoads() === 1 && !log().some(l => /\/oauth\/v2\/authorize|clicked/.test(l)),
     'keysBot alone on a denied app → «install-denied» after 1 load, no click (' + JSON.stringify(r) + ')');
   setMode('status-slow'); fs.writeFileSync(LOG, '');
   og = grey(1500);
-  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
   r = await D.keysApp(io, og);
   r = await D.keysBot(io, og);
   ok(r.state === 'keys' && installLoads() === 4 && /^\d+=empty\+e,\d+=approved$/.test(String(r.diag || '')),
@@ -228,14 +237,14 @@ function asideLike(page) {
   // 2g. installWait alone: never clicks · «install-ready» on a live page · refused with no keys run
   setMode('ok'); fs.writeFileSync(LOG, '');
   og = grey(1500);
-  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
   r = await D.keysApp(io, og);
   r = await D.installWait(io, og, 60000);
   ok(r.state === 'install-ready' && r.app === 'AFAKE12345' && /^\d+=approved$/.test(r.diag || '') && installLoads() === 1
     && !log().some(l => /\/oauth\/v2\/authorize|clicked/.test(l)), 'installWait: live → «install-ready», 1 load, nothing pressed (' + JSON.stringify(r) + ')');
   setMode('late'); fs.writeFileSync(LOG, '');
   og = grey(1500);
-  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
   r = await D.keysApp(io, og);
   r = await D.installWait(io, og, 30000);
   const iw = String(r.diag || '').split(',');
@@ -271,7 +280,7 @@ function asideLike(page) {
       'installLook «roleable»: <a> without address no · <button> yes · <a href> yes');
     {   // diagnosis letters for a load that was not live: b = role query blind to a control the DOM has · h = live-looking link,
         // address not the consent page · t = the load wait gave up (pairs)
-      const T2 = D._test, kA = T2.S.app, kD = T2.S.diag, kM = T2.S.made;
+      const T2 = D._test, kA = T2.S.app, kD = T2.S.diag, kM = T2.S.made, kC = T2.S.client; T2.S.client = null;
       const U = 'https://api.slack.com/apps/AFAKE12345/install-on-team';
       const look = (roleable) => async () => ({ st: 'approved', loaderr: false, denied: false, request: false, noscope: false, admin: false, roleable });
       const el = (href) => ({ isVisible: async () => true, isEnabled: async () => true, getAttribute: async (n) => (n === 'href' ? href : null) });
@@ -282,7 +291,7 @@ function asideLike(page) {
         const l = await T2.installLoad({ sleep }, pg, T2.opts({ base: 'https://api.slack.com', installWait: 600 })); return [l.how, T2.diagStr()]; };
       const got2 = [await one(pgOf(0, null, true)), await one(pgOf(0, null, false)), await one(pgOf(1, 'https://evil.example/oauth/v2/authorize', true)),
         await one(pgOf(1, 'https://slack.com/oauth/v2/authorize?x=1', true)), await one(pgOf(1, 'https://slack.com/oauth/v2/authorize?x=1', true, true))];
-      T2.S.app = kA; T2.S.diag = kD; T2.S.made = kM;
+      T2.S.app = kA; T2.S.diag = kD; T2.S.made = kM; T2.S.client = kC;
       ok(got2[0][1] === '3=approved+b' && got2[1][1] === '3=approved' && got2[2][1] === '3=approved+h' && got2[3][0] === 'install_link' && got2[3][1] === '3=approved'
         && got2[4][0] === 'install_link' && got2[4][1] === '3=approved+t',
         'diagnosis letters: blind role query +b (roleable) / none (no address) · other address +h · live = no letter · load wait gave up +t and still live = ' + got2.map(g => g.join(':')).join(' '));
@@ -317,16 +326,16 @@ function asideLike(page) {
   // 2e. the Install App page shows no token after the install → the OAuth & Permissions page (its token field) does
   setMode('token-elsewhere'); fs.writeFileSync(LOG, '');
   og = grey(2500);
-  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
   r = await safeKeys(og);
-  ok(r.state === 'keys' && !!r.bot_sealed && unseal(r.bot_sealed, og.padBot) === BOT_TOKEN, 'no token on the Install App page → read on the oauth page (' + r.state + ' ' + (r.reason || '') + ')');
+  ok(r.state === 'keys' && !!r.bot_sealed && unseal(r.bot_sealed, K1) === BOT_TOKEN, 'no token on the Install App page → read on the oauth page (' + r.state + ' ' + (r.reason || '') + ')');
   ok(oauthLoads() === 1 && !log().some(l => /clicked|AOTHER/.test(l)), 'oauth page loaded once, after the install · no bait (' + oauthLoads() + ')');
-  // … but not when the statement is out of time (here: no time at all) → «bot-token», no second page
-  fs.writeFileSync(LOG, '');
+  // no token there → one more load, then «bot-token» · out of time (here: no time at all) → no second load
+  setMode('oauth-none'); fs.writeFileSync(LOG, '');
   og = Object.assign(grey(2500), { tokenFallbackBy: 0 });
-  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await D.create(io, og);
+  r = await D.open(io, og); await person(true); await D.waitReview(io, og, 5000); r = await mk(io, og);
   r = await safeKeys(og);
-  ok(r.state === 'fallback' && r.reason === 'bot-token' && oauthLoads() === 0, 'out of time → «bot-token», oauth page not loaded (' + JSON.stringify(r) + ' · ' + oauthLoads() + ')');
+  ok(r.state === 'fallback' && r.reason === 'bot-token' && oauthLoads() === 1, 'out of time → «bot-token», no second load (' + JSON.stringify(r) + ' · ' + oauthLoads() + ')');
   ok(D._test.opts({ tokenFallbackBy: 999999 }).tokenFallbackBy === 80000 && D._test.opts({}).tokenFallbackBy === 80000, 'tokenFallbackBy can only be lowered (cap 80 s)');
   ok(D._test.opts({ installBudget: 999999 }).installBudget === 300000 && D._test.opts({}).installBudget === 300000 && D._test.opts({ installBudget: 4000 }).installBudget === 4000,
     'installBudget (keys() in tests) can only be lowered (cap 300 s)');
@@ -357,6 +366,97 @@ function asideLike(page) {
   }
 
   // 3. not signed in
+  setMode('firstapp'); fs.writeFileSync(LOG, '');
+  r = await D.open(io, o);
+  ok(r.state === 'pick-workspace', 'an account with no app yet («Create an App») → «pick-workspace» (' + (r.reason || r.state) + ')');
+  setMode('review-empty'); fs.writeFileSync(LOG, '');
+  r = await D.open(io, o); await person(true); await D.waitReview(io, o, 5000);
+  r = await mk(io, o);
+  ok(r.state === 'fallback' && r.reason === 'review-counts' && !log().some(l => /created=1/.test(l)) && new URL(rec.p.url()).pathname === '/apps', 'the review says 0 permissions → Create is not pressed (' + r.state + ' ' + (r.reason || '') + ')');
+  setMode('review-late'); fs.writeFileSync(LOG, '');
+  r = await D.open(io, o); await person(true); await D.waitReview(io, o, 5000);
+  r = await mk(io, o);
+  ok(r.state === 'created', 'the review fills in late → waits, then Create (' + (r.reason || r.state) + ')');
+  // a new app's first page without the token button (real run 2026-12-22: «gen-token» there, the button on every later load)
+  for (const [m, want] of [['first-view', 'app-token'], ['no-gen', 'fallback']]) {
+    setMode(m); fs.writeFileSync(LOG, '');
+    const ok3 = Object.assign({}, o, { pub, keys: true, genWait: 1500 });
+    r = await D.open(io, ok3); await person(true); await D.waitReview(io, ok3, 5000); r = await mk(io, ok3);
+    const t3 = Date.now();
+    r = await D.keysApp(io, ok3);
+    ok(r.state === want && (want !== 'fallback' || (r.reason === 'gen-token' && r.app === 'AFAKE12345')), m + ': the token button is looked for on a fresh load too → ' + want + ' (' + (r.reason || r.state) + ' · ' + (Date.now() - t3) + ' ms)');
+    ok(log().filter(l => / GET \/apps\/AFAKE12345$/.test(l)).length === 1 && tokens() <= 1, m + ': one app, at most one token');
+  }
+  // «Create and Install» (Slack's own code, read 2026-12-25): the app is made, then the consent page in a popup — or in this tab
+  // when window.open gives nothing; the app's page never comes. A wrong or missing key stops before any token is made.
+  // Which app was made comes from the answer of the page's own create call, never from the list (ci-lost: not in it · ci-late: only
+  // an older app of our name shows up).
+  for (const m of ['ci', 'ci-old', 'ci-other', 'ci-plain', 'ci-two', 'ci-lost', 'ci-late']) {
+    setMode(m); fs.writeFileSync(LOG, '');
+    for (const q0 of ctx.pages()) await q0.close();
+    const n0 = ctx.pages().length, oc = m === 'ci-plain' ? o : ok2;   // ci-plain = «make the app only» (no keys)
+    r = await D.open(io, oc); await person(true); r = await D.waitReview(io, oc, 5000);
+    ok(r.state === 'review', m + ': the «Create and Install» button is the review (' + r.state + ')');
+    r = await D.create(io, oc);
+    await sleep(500);
+    ok(log().some(l => /^QUERY localhost \/oauth\/v2\/authorize\?/.test(l)) && allows() === 0, m + ': the consent page came up and Allow was not pressed');
+    if (r.state === 'made') r = await D.confirm(io, oc);
+    ok(r.state === 'created' && r.app === 'AFAKE12345', m + ' → created (' + (r.reason || r.app) + ')');
+    ok(ctx.pages().length === n0 + 1 && log().filter(l => /apps\.manifest\.create$/.test(l)).length === 1 && allows() === 0 && !log().some(l => /clicked|AOTHER|AOLDAPP/.test(l)), m + ': one app made · no popup · no other app opened');
+    if (m !== 'ci' && m !== 'ci-late') continue;
+    r = await D.keys(io, ok2);
+    ok(r.state === 'keys' && unseal(r.app_sealed, K1) === APP_TOKEN && unseal(r.bot_sealed, K1) === BOT_TOKEN && !log().some(l => /AOLDAPP/.test(l)), m + ': then both tokens, as before (' + r.state + ' ' + (r.reason || '') + ')');
+  }
+  // the wrong app: whatever does not agree (or cannot be read) stops before any token, install or key — with no app named
+  for (const [m, why] of [['ci-ws', 'other-app'], ['ws-other', 'other-app'], ['wrong-app', 'other-app'], ['no-answer', 'no-answer'], ['ci-no-answer', 'no-answer'], ['ci-cid', 'other-app'], ['page-cid', 'other-app']]) {
+    setMode(m); fs.writeFileSync(LOG, '');
+    const on = Object.assign({}, ok2, { genWait: 1000 });
+    r = await D.open(io, on); await person(true); await D.waitReview(io, on, 5000); r = await mk(io, on);
+    ok(r.state === 'fallback' && r.reason === why && r.app === undefined, m + ' → stopped, no app named (' + JSON.stringify(r) + ')');
+    const k = [await D.keysApp(io, on), await D.installWait(io, on, 0), await D.keysBot(io, on)];
+    ok(k.every(x => x.state === 'fallback' && x.reason === 'no-tab') && tokens() === 0 && allows() === 0, m + ': tokens made 0 · installs 0, and the key steps refuse');
+  }
+  // keys are refused between «made» and confirm(), and a second answer (two apps made) is not guessed at
+  setMode('ok'); fs.writeFileSync(LOG, '');
+  r = await D.open(io, ok2); await person(true); await D.waitReview(io, ok2, 5000); r = await D.create(io, ok2);
+  { const k = await D.keysApp(io, ok2); ok(r.state === 'made' && k.reason === 'no-tab' && tokens() === 0, 'keys before confirm(): refused (' + JSON.stringify(k) + ')'); }
+  await rec.p.goto(BASE + '/apps');
+  await rec.p.evaluate(() => { const v = JSON.parse(sessionStorage.getItem('slackmod_made')); v.n = 2; sessionStorage.setItem('slackmod_made', JSON.stringify(v)); });
+  r = await D.confirm(io, ok2);
+  ok(r.state === 'fallback' && r.reason === 'no-answer', 'two apps made → not guessed at (' + JSON.stringify(r) + ')');
+  // what the page keeps for itself: ids only (the create answer also held secrets)
+  setMode('ok'); r = await D.open(io, ok2); await person(true); await D.waitReview(io, ok2, 5000); await D.create(io, ok2);
+  await rec.p.goto(BASE + '/apps');
+  { const keep = await rec.p.evaluate(() => JSON.stringify(Object.assign({}, sessionStorage)));
+    ok(/AFAKE12345/.test(keep) && /TFAKE0001/.test(keep) && !/BAIT|secret|xox|xapp/i.test(keep), 'the page keeps ids only: ' + keep); }
+  // two values of the token shape on one page → none is taken; a token of another app is not ours
+  { const pg = await ctx.newPage(); await pg.goto(BASE + '/apps'); const T9 = D._test, sv = [T9.S.app, T9.S.client];
+    const take = async (html, re) => { await pg.setContent(html); return T9.sealIn(pg, false, re, pub); };
+    const f = v => '<input value="' + v + '">', x2 = BOT_TOKEN.replace('BAITBOT01', 'BAITBOT02');
+    ok(!!(await take(f(BOT_TOKEN) + '<p>' + BOT_TOKEN + '</p>', T9.TOKEN.bot)) && (await take(f(x2) + f(BOT_TOKEN), T9.TOKEN.bot)) === null, 'token on the page: one value (shown twice) is taken · two different ones are not');
+    ok(!!(await take(f(APP_TOKEN), T9.TOKEN.app('AFAKE12345'))) && (await take(f(APP_TOKEN), T9.TOKEN.app('AOLDAPP001'))) === null, 'app token: only one that names our app');
+    // the install link and the consent page name an app too
+    T9.S.client = '1.2';
+    const lk = async (q) => { await pg.setContent('<a href="http://localhost:9/oauth/v2/authorize' + q + '">Install to W</a>'); return T9.live(pg, T9.opts(o), 'link', /^Install to /); };
+    T9.S.team = 'TFAKE0001';
+    const l9 = []; for (const q of ['?client_id=1.2', '?client_id=1.2&team=', '?client_id=1.2&team=TFAKE0001', '?client_id=1.9', '?scope=x', '?client_id=1.2&team=TOTHER0001', '?client_id=1.2&client_id=1.9', '?client_id=1.2&team=TFAKE0001&team=TOTHER0001']) l9.push(await lk(q));
+    ok(l9.join() === 'true,true,true,false,false,false,false,false', 'install link: our client_id (no team · empty team · our team) yes · another client, none, another team, two values no (' + l9.join() + ')');
+    T9.S.app = sv[0]; T9.S.client = sv[1]; T9.S.team = null; await pg.close(); }
+  // the person pressed it first: the button is locked, or the page says that try did not finish → not pressed again
+  for (const how of ['locked', 'error']) {
+    setMode('ci'); fs.writeFileSync(LOG, '');
+    r = await D.open(io, o); await person(true); await D.waitReview(io, o, 5000);
+    await rec.p.evaluate((h) => { const b = document.getElementById('create'); if (h === 'locked') b.setAttribute('aria-disabled', 'true'); else b.insertAdjacentHTML('beforebegin', '<div data-qa="review_app_error">Installation was not completed</div>'); }, how);
+    r = await mk(io, o);
+    ok(r.state === 'fallback' && r.reason === 'review-modal' && !log().some(l => /made|manifest\.create/.test(l)), 'the person pressed Create first (' + how + ') → not pressed again (' + JSON.stringify(r) + ')');
+  }
+  setMode('ok'); fs.writeFileSync(LOG, '');
+  { const bad = Object.assign({}, o, { pub: 'AAAA', keys: true });
+    r = await D.open(io, bad); await person(true); await D.waitReview(io, bad, 5000); await mk(io, bad); r = await D.keysApp(io, bad);
+    ok(r.state === 'fallback' && r.reason === 'no-key' && tokens() === 0, 'no usable public key → «no-key», no token made (' + JSON.stringify(r) + ')'); }
+  setMode('nobutton'); fs.writeFileSync(LOG, '');
+  r = await D.open(io, o);
+  ok(r.state === 'fallback' && r.reason === 'no-create-button', 'signed in («Sign in to another workspace» is there) but no create button → «fallback», not «login» (' + r.state + ' ' + (r.reason || '') + ')');
   setMode('login'); fs.writeFileSync(LOG, '');
   r = await D.open(io, o);
   ok(r.state === 'login', 'signed out → «login» (' + (r.reason || '') + ')');
@@ -364,7 +464,7 @@ function asideLike(page) {
 
   // 4. the workspace needs admin approval
   setMode('approval'); fs.writeFileSync(LOG, '');
-  r = await D.open(io, ok2); await person(true); await D.waitReview(io, ok2, 5000); await D.create(io, ok2);
+  r = await D.open(io, ok2); await person(true); await D.waitReview(io, ok2, 5000); await mk(io, ok2);
   r = await D.keys(io, ok2);
   ok(r.state === 'approval' && r.reason === 'admin-approval' && r.app === 'AFAKE12345', 'admin approval → «approval» (no Request clicked: ' + !log().some(l => /clicked/.test(l)) + ')');
   ok(!log().some(l => /clicked/.test(l)), 'Request to Install was not clicked');
@@ -380,7 +480,9 @@ function asideLike(page) {
   r = await D.open(io, ok2);
   await rec.p.goto(BASE + '/apps/AOTHER0001/general');
   r = await D.waitReview(io, ok2, 3000);
-  ok(r.state === 'fallback' && r.reason === 'not-our-app', 'person went to another app → «not-our-app» (' + JSON.stringify(r) + ')');
+  ok(r.state === 'made' && r.app === undefined, 'person went to another app: no app named yet (' + JSON.stringify(r) + ')');
+  r = await D.confirm(io, ok2);
+  ok(r.state === 'fallback' && r.reason === 'no-answer', '… and confirm() says no app was made here (' + JSON.stringify(r) + ')');
   r = await D.keys(io, ok2);
   ok(r.state === 'fallback' && r.reason === 'no-tab', 'and keys then refuses («no-tab»)');
   // 5c. the person presses Create themselves → our app → keys still fine
@@ -389,9 +491,207 @@ function asideLike(page) {
   await D.waitReview(io, ok2, 5000);
   await rec.p.getByRole('button', { name: 'Create', exact: true }).click();
   r = await D.waitReview(io, ok2, 5000);
-  ok(r.state === 'created' && r.by === 'person' && r.app === 'AFAKE12345', 'person pressed Create → «created» by person (our name on the page)');
+  ok(r.state === 'made' && r.by === 'person', 'person pressed Create → «made» by person');
+  r = await D.confirm(io, ok2);
+  ok(r.state === 'created' && r.by === 'person' && r.app === 'AFAKE12345', '… confirm → «created» (the ids agree)');
   r = await D.keys(io, ok2);
   ok(r.state === 'keys', 'then keys run on our app (' + r.state + ')');
+  // 5d. the person presses «Create and Install» themselves: their popup is theirs, and the run knows an app was made
+  setMode('ci'); fs.writeFileSync(LOG, '');
+  r = await D.open(io, ok2); await person(true); await D.waitReview(io, ok2, 5000);
+  { const pop = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
+    await rec.p.getByRole('button', { name: 'Create and Install', exact: true }).click();
+    r = await D.waitReview(io, ok2, 9000);
+    const w = await pop;
+    ok(r.state === 'made' && r.by === 'person' && !!w, 'person pressed Create and Install → their popup opened · «made» by person (' + JSON.stringify(r) + ')');
+    r = await D.confirm(io, ok2);
+    ok(r.state === 'created' && r.app === 'AFAKE12345' && allows() === 0, '… confirm → «created»'); if (w) await w.close(); }
+
+  // 5e. they press Create themselves just before the time runs out: «waiting» / «cancelled» (= no app was made) is said only when
+  // no Create was pressed. net: when the create call is answered (ms · -1 = never · 'no' = Slack refuses)
+  {
+    const U5 = '**/api/apps.manifest.create*', press = () => rec.p.evaluate(() => document.getElementById('create').click());
+    const made1 = () => log().some(l => /POST \/api\/apps\.manifest\.create$/.test(l));
+    const run5 = async (m, net, f) => {
+      for (const q0 of ctx.pages()) await q0.close(); await sleep(500);   // a request held back in the run before goes out now: before the log is emptied
+      setMode(m); fs.writeFileSync(LOG, '');
+      if (net) await ctx.route(U5, async (rt) => { if (net === 'no') return rt.fulfill({ json: { ok: false, error: 'x' } }); if (net > 0) { await sleep(net); try { await rt.continue(); } catch (e) { /* gone */ } } });
+      const a = await D.open(io, ok2); if (a.state !== 'pick-workspace') ok(false, '5e open: ' + JSON.stringify(a));
+      const x = await f(); await ctx.unroute(U5);
+      for (const p5 of ctx.pages()) if (/\/oauth\/v2\//.test(p5.url())) await p5.close();
+      return x;
+    };
+    const next = async () => { await person(true); await D.waitReview(io, ok2, 5000); };
+    for (const [m, net] of [['ok', 0], ['ci', 0], ['ok', 3000], ['ci', 3000]]) {
+      let q = await run5(m, net, async () => { await next(); await press(); return D.waitReview(io, ok2, 300); });
+      ok(q.state === 'made' && made1(), m + ': Create pressed right before the end, answered in ' + net + ' ms → «made», not «waiting» (' + JSON.stringify(q) + ')');
+      q = await D.confirm(io, ok2);
+      ok(q.state === 'created' && q.app === 'AFAKE12345', '… confirm → our app (' + JSON.stringify(q) + ')');
+    }
+    r = await run5('ok', 3000, () => {   // the press falls between the last look and the end
+      let did = false;
+      const io5 = { openTab: io.openTab, sleep: async (ms) => { if (!did) { did = true; await person(true); await press(); } await sleep(ms); } };
+      return D.waitReview(io5, ok2, 500);
+    });
+    ok(r.state === 'made', 'Create pressed after the last look → «made» (' + JSON.stringify(r) + ')');
+    r = await run5('ok', -1, async () => { await next(); await press(); return D.waitReview(io, ok2, 300); });
+    ok(r.state === 'fallback' && r.app === undefined, 'Create pressed, never answered → «fallback» (the app list first), not «waiting» (' + JSON.stringify(r) + ')');
+    r = await run5('ok', -1, async () => { await next(); await press(); await rec.p.evaluate(() => { document.getElementById('modal').innerHTML = ''; }); return D.waitReview(io, ok2, 5000); });
+    ok(r.state === 'fallback' && r.reason === 'pressed', 'Create pressed, not answered yet, dialog gone → «fallback», not «cancelled» (' + JSON.stringify(r) + ')');
+    r = await run5('ok', 'no', async () => { await next(); await press(); await sleep(300); await rec.p.evaluate(() => { document.getElementById('modal').innerHTML = ''; }); return D.waitReview(io, ok2, 5000); });
+    ok(r.state === 'cancelled' && !made1(), 'Slack refused the create call, dialog closed → «cancelled»: no app was made (' + JSON.stringify(r) + ')');
+    // one request, refused twice (sent again in between), then another one not answered → still «perhaps»
+    r = await run5('ok', -1, async () => { await next();
+      await ctx.unroute(U5); let k5 = 0; await ctx.route(U5, async (rt) => { if (++k5 <= 2) await rt.fulfill({ json: { ok: false } }); });
+      await rec.p.evaluate(async () => { const x = new XMLHttpRequest(), go = () => new Promise((d) => { x.onloadend = d; x.open('POST', '/api/apps.manifest.create', true); x.send('m=1'); }); await go(); await go(); });
+      await press(); await rec.p.evaluate(() => { document.getElementById('modal').innerHTML = ''; }); return D.waitReview(io, ok2, 5000); });
+    ok(r.state === 'fallback' && r.reason === 'pressed', 'a request refused twice is taken back once: the next unanswered one still counts (' + JSON.stringify(r) + ')');
+    r = await run5('ok', 0, () => D.waitReview(io, ok2, 1500));
+    ok(r.state === 'waiting' && !made1(), 'nobody pressed anything → still «waiting» (' + JSON.stringify(r) + ')');
+  }
+  // 5f. the install link names our app but the consent page it ends on names another one → Allow is not pressed
+  setMode('consent-cid'); fs.writeFileSync(LOG, '');
+  r = await D.open(io, ok2); await person(true); await D.waitReview(io, ok2, 5000); r = await mk(io, ok2);
+  r = await D.keysApp(io, ok2);
+  r = await D.keysBot(io, ok2);
+  ok(r.state === 'fallback' && r.reason === 'consent' && allows() === 0 && log().some(l => /^QUERY localhost \/oauth\?client_id=1\.9&/.test(l)),
+    'consent page of another app → stopped, Allow not pressed (' + JSON.stringify(r) + ' · ' + allows() + ')');
+
+  // 5g. the app, the workspace and the client are looked at in every step after confirm(), and again right before each press.
+  const consents = () => log().filter(l => /^localhost GET \/oauth/.test(l)).length;
+  const upTo = async (m, wrap) => {   // open … confirm, then the key steps on a page that may change under them
+    setMode(m); fs.writeFileSync(LOG, '');
+    const og5 = Object.assign({}, ok2, { genWait: 1000 });
+    let q = await D.open(io, og5); await person(true); await D.waitReview(io, og5, 5000); q = await mk(io, og5);
+    if (q.state !== 'created') { ok(false, '5g ' + m + ': ' + JSON.stringify(q)); return q; }
+    if (wrap) D._test.S.page = wrap(D._test.S.page);
+    const step5 = async (f) => { try { return await f(); } catch (e) { return { state: 'fallback', reason: 'exception ' + String(e.message).slice(0, 60) }; } };
+    q = await step5(() => D.keysApp(io, og5)); if (q.state !== 'app-token') return q;
+    q = await step5(() => D.installWait(io, og5, 0)); if (q.state !== 'install-ready' && q.state !== 'install-wait') return q;
+    return step5(() => D.keysBot(io, og5));
+  };
+  // the address changes at one moment: before the press of control «key» (its text was just read) / a read of a token
+  const readdress = (pg, from, to) => pg.evaluate((a) => { history.replaceState(null, '', location.pathname.replace(a[0], a[1]) + location.search.replace(a[0], a[1]));
+    const i5 = document.getElementById('inst'); if (i5 && i5.href) i5.href = i5.href.replace(a[0], a[1]); }, [from, to]);
+  const moment = (key, from, to, nth = 0) => (page) => new Proxy(page, { get(t, k) {
+    const v = t[k]; if (typeof v !== 'function') return v;
+    if (k === 'evaluate' && key === 'read') return async function (f, a) {
+      if (!(a && a.pub)) return v.call(t, f, a);
+      await readdress(t, from, to); return v.call(t, f, a); };
+    if (k !== 'getByRole') return v.bind(t);
+    return function (role, q) {
+      const loc = v.call(t, role, q), spec = D._test.CLICKS[key] || D._test.FILLS[key];
+      if (!spec || String(q.name) !== String(spec.name) || role !== spec.role) return loc;
+      return new Proxy(loc, { get(lt, lk) {
+        if (lk === 'first') return () => { const f1 = lt.first(); return new Proxy(f1, { get(ft, fk) { const fv = ft[fk]; if (typeof fv !== 'function') return fv;
+          if (fk === 'textContent') return async () => { const s = await ft.textContent(); await readdress(t, from, to); return s; }; return fv.bind(ft); } }); };
+        const lv = lt[lk]; if (typeof lv !== 'function') return lv;
+        if (lk === 'count' && key === 'token_name') return async () => { const n = await lt.count(); if (n && ++nth > 1) await readdress(t, from, to); return n; };   // (1 = it is there · 2 = about to write)
+        return lv.bind(lt); } });
+    };
+  } });
+  const TT = ['TFAKE0001', 'TOTHER0001'], AA = ['AFAKE12345', 'AOTHER0001'];
+  for (const [key, why, tk] of [['gen_token', 'gen-token', 0], ['token_name', 'token-name', 0], ['add_scope', 'add-scope', 0], ['scope_cw', 'scope', 0], ['generate', 'generate', 0],
+    ['read', 'app-token', 1]]) for (const [w5, ch] of [['workspace', TT], ['app', AA]]) {
+    r = await upTo('ok', moment(key, ch[0], ch[1]));
+    ok(r.state === 'fallback' && r.reason === why && !r.app_sealed && tokens() === tk && consents() === 0 && allows() === 0,
+      'the ' + w5 + ' changes at ' + key + ' → stopped there, Install 0 · Allow 0 (' + JSON.stringify(r) + ' · app tokens ' + tokens() + ')');
+  }
+  for (const [w5, ch] of [['workspace', TT], ['app', AA], ['link’s client_id', ['client_id=1.2', 'client_id=1.9']]]) {
+    r = await upTo('install-team-ok', moment('install_link', ch[0], ch[1]));
+    ok(r.state === 'fallback' && r.reason === 'install-click' && consents() === 0 && allows() === 0, 'the ' + w5 + ' changes right before Install → not pressed (' + JSON.stringify(r) + ')');
+  }
+  for (const [w5, ch] of [['workspace', TT], ['app', ['client_id=1.2', 'client_id=1.9']], ['team field', ['&team=1', '&team=TOTHER0001']]]) {
+    r = await upTo('ok', moment('allow', ch[0], ch[1]));
+    ok(r.state === 'fallback' && r.reason === 'allow' && allows() === 0, 'the consent page’s ' + w5 + ' changes right before Allow → not pressed (' + JSON.stringify(r) + ')');
+  }
+  for (const [m, why, cons] of [['install-team', 'install', 0], ['consent-team', 'consent', 2], ['consent-team2', 'consent', 2], ['consent-noclient', 'consent', 2], ['consent-none', 'consent', 2], ['consent-nowhere', 'consent', 2], ['consent-form-cid', 'consent', 2], ['consent-form-team', 'consent', 2]]) {
+    r = await upTo(m);
+    ok(r.state === 'fallback' && String(r.reason).indexOf(why) === 0 && consents() === cons && allows() === 0, m + ' → stopped, Allow 0 (' + JSON.stringify(r) + ' · consent pages ' + consents() + ')');
+  }
+  for (const [m, why] of [['back-team', 'after-allow'], ['after-team', 'bot-token'], ['oauth-bare', 'bot-token'], ['oauth-none', 'bot-token']]) {
+    r = await upTo(m);
+    ok(r.state === 'fallback' && r.reason === why && !r.bot_sealed && allows() === 1, m + ' → Allow was pressed, then stopped: no bot token (' + JSON.stringify(r) + ')');
+  }
+  {   // the workspace changes right before every read of the bot token (on pages that name it)
+    let n5 = 0;
+    r = await upTo('install-team-ok', (page) => new Proxy(page, { get(t, k) { const v = t[k]; if (typeof v !== 'function') return v;
+      return k !== 'evaluate' ? v.bind(t) : async function (f, a) {
+        const bot = a && a.pub && !/xapp/.test(a.re); if (bot) n5++;
+        if (bot) await readdress(t, TT[0], TT[1]);
+        return v.call(t, f, a); }; } }));
+    ok(r.state === 'fallback' && r.reason === 'bot-token' && !r.bot_sealed && n5 >= 1, 'the workspace changes right before the bot token is read → not taken (' + JSON.stringify(r) + ' · reads ' + n5 + ')');
+  }
+  for (const m of ['consent-old', 'consent-1', 'install-team-ok', 'ok']) {
+    r = await upTo(m);
+    ok(r.state === 'keys' && unseal(r.bot_sealed, K1) === BOT_TOKEN && allows() === 1 && D._test.S.team === null, m + ' → keys, as before (' + r.state + ' ' + (r.reason || '') + ')');
+  }
+
+  // 5h. a control that is on the page but locked is not pressed: a press on it would wait for it to open, and the page may be
+  //     another one by then. Every control of the table (and the token name): locked when the driver first finds it, open again
+  //     1.2 s later — on another app's / workspace's page (0 presses), or on ours (pressed as usual)
+  const held = (keys5, swap) => (page) => { const cnt = {}; return new Proxy(page, { get(t, k) {
+    const v = t[k]; if (typeof v !== 'function') return v; if (k !== 'getByRole') return v.bind(t);
+    return function (role, q) {
+      const loc = v.call(t, role, q), key = Object.keys(keys5).find(x => { const c = D._test.CLICKS[x] || D._test.FILLS[x]; return c.role === role && String(c.name) === String(q.name); });
+      return !key ? loc : new Proxy(loc, { get(lt, lk) { const lv = lt[lk]; if (typeof lv !== 'function') return lv;
+        return lk !== 'count' ? lv.bind(lt) : async () => { const n = await lt.count();
+          if (n && (cnt[key] = (cnt[key] || 0) + 1) === keys5[key]) await lt.first().evaluate((e, x) => {
+            const plain = 'disabled' in e, lock = (on) => { if (plain) e.disabled = on; else if (on) e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled'); };
+            lock(true);
+            e.addEventListener(x.key === 'token_name' ? 'input' : 'click', () => { fetch('/clicked/HELD-' + x.key, { keepalive: true }); }, true);
+            setTimeout(() => { if (x.swap) history.replaceState(null, '', x.swap); lock(false); }, 1200); }, { key, swap });
+          return n; }; } }); }; } }); };
+  const heldRun = async (keys5, swap, m = 'ok') => {
+    setMode(m); fs.writeFileSync(LOG, '');
+    const wrap = held(keys5, swap), io5 = { openTab: async (u) => wrap(await io.openTab(u)), sleep }, og5 = Object.assign({}, ok2, { genWait: 3000, installWait: 4000 });
+    let q; try {
+      q = await D.open(io5, og5); if (q.state !== 'pick-workspace') return q;
+      await person(true); await D.waitReview(io5, og5, 5000);
+      q = await mk(io5, og5); if (q.state !== 'created') return q;
+      return await D.keys(io5, og5);
+    } catch (e) { return { state: 'fallback', reason: 'exception ' + String(e.message).slice(0, 60) }; } finally { D.forget(); }
+  };
+  const pressed5 = () => log().filter(l => /\/clicked\/HELD-/.test(l)).length;
+  // (the number = which time the driver looks it up: waitReview() / installWait() only look)
+  const HELD = { create_new_app: 1, from_manifest: 1, continue: 1, create: 2, gen_token: 1, token_name: 1, add_scope: 1, scope_cw: 1, generate: 1, install_link: 3, allow: 1 };
+  const OTHER = { list: '/apps/AOTHER0001/general', 'app-general': '/app-settings/TOTHER0001/AFAKE12345/general', 'app-install': '/apps/AOTHER0001/install-on-team', consent: '/oauth?client_id=1.9&original_team=TFAKE0001&team=1' };
+  for (const k of Object.keys(HELD)) {
+    r = await heldRun({ [k]: HELD[k] }, OTHER[(D._test.CLICKS[k] || D._test.FILLS[k]).at]); await sleep(100);
+    ok(r.state === 'fallback' && pressed5() === 0 && !r.bot_sealed, k + ' is locked, then the page is another one → not pressed (' + JSON.stringify(r) + ' · presses ' + pressed5() + ')');
+  }
+  r = await heldRun(HELD, null);
+  ok(r.state === 'keys' && unseal(r.bot_sealed, K1) === BOT_TOKEN && pressed5() === Object.keys(HELD).length && allows() === 1,
+    'each of them locked for 1.2 s on our own pages → pressed when open, keys as usual (' + r.state + ' ' + (r.reason || '') + ' · presses ' + pressed5() + ')');
+
+  // 5i. the page Allow returns to (?code=…) may finish the install itself: it is left alone until its address says it is done
+  for (const [m, st] of [['code-slow', 'keys'], ['code-stay', 'keys'], ['code-slow-team', 'after-allow']]) {
+    r = await upTo(m);
+    ok((r.state === 'keys' ? unseal(r.bot_sealed, K1) === BOT_TOKEN && st === 'keys' : r.reason === st && !r.bot_sealed) && allows() === 1, m + ' → ' + st + ' (' + r.state + ' ' + (r.reason || '') + ')');
+  }
+
+  // 5j. Allow is open but covered / moving: a press would wait inside the tool, and 3 s later the page is another app's consent
+  //     page → not pressed there · slow-back: the answer to a press that did go through takes 5 s → keys (no press is cut short)
+  for (const m of ['covered-allow-app', 'moving-allow-app']) {
+    r = await upTo(m);
+    ok(r.state === 'fallback' && r.reason === 'consent' && allows() === 0 && !r.bot_sealed, m + ' → stopped, Allow 0 (' + JSON.stringify(r) + ' · Allow ' + allows() + ')');
+  }
+  r = await upTo('slow-back');
+  ok(r.state === 'keys' && unseal(r.bot_sealed, K1) === BOT_TOKEN && allows() === 1, 'slow-back → keys (' + r.state + ' ' + (r.reason || '') + ')');
+
+  // 5k. «our workspace» is said only by the picked workspace and by the page's own boot_data — never by a team id that is only
+  //     somewhere in the page, in the address or in a field that is sent. Any of all these another one, or neither of the two
+  //     that says ours, or a choice this driver does not know → Allow 0
+  for (const m of ['select-other', 'select-other-orig', 'picker-other', 'picker-empty', 'boot-other', 'text-only', 'orig-only', 'action-other',
+    'picker-late-other', 'select-name', 'select-index', 'two-pickers', 'two-allows',
+    'mark-only', 'field-only', 'team-field-only', 'consent-form']) {   // (consent-form: our app and our workspace, but only a sent field says so)
+    r = await upTo(m);
+    ok(r.state === 'fallback' && r.reason === 'consent' && allows() === 0 && !r.bot_sealed, m + ' → stopped, Allow 0 (' + JSON.stringify(r) + ' · Allow ' + allows() + ')');
+  }
+  for (const m of ['ok', 'picker-late', 'boot-only']) {
+    r = await upTo(m);
+    ok(r.state === 'keys' && unseal(r.bot_sealed, K1) === BOT_TOKEN && allows() === 1 && !log().some(l => /EARLY/.test(l)), (m === 'ok' ? 'the real shape' : m) + ' → keys (' + r.state + ' ' + (r.reason || '') + ')');
+  }
 
   // 6. fences without a run
   const w = D._test.where;
@@ -418,7 +718,7 @@ function asideLike(page) {
   let gref = 0;
   for (const wh of ['general', 'oauth', 'install', 'https://evil.example', '../AOTHER0001/general']) { try { await T.go({ goto: async () => {} }, oo, wh); } catch (e) { if (/refused/.test(e.message)) gref++; } }
   ok(gref === 5, 'go(): no app of this run → general/oauth/install/other refused 5/5');
-  T.S.app = 'AFAKE12345';
+  T.S.app = 'AFAKE12345'; T.S.team = 'TZZTEAM01';
   let gone = '', gone2 = '', gref2 = 0;
   await T.go({ goto: async (u) => { gone = u; } }, oo, 'oauth');
   await T.go({ goto: async (u) => { gone2 = u; } }, oo, 'install');
@@ -432,11 +732,11 @@ function asideLike(page) {
   }
   ok(iref === 6, 'install clicks: another app’s Install App page · our oauth page (both hosts) → refused ' + iref + '/6');
   // home(): back on OUR app's install / oauth page only
-  const hm = u => T.home({ url: () => u }, oo, 'AFAKE12345');
+  const hm = u => T.home({ url: () => u }, oo);
   ok(hm('https://api.slack.com/apps/AFAKE12345/install-on-team') && hm('https://app.slack.com/app-settings/TZZTEAM01/AFAKE12345/oauth')
-    && !hm('https://api.slack.com/apps/AOTHER0001/install-on-team') && !hm('https://api.slack.com/apps/AFAKE12345/general') && !hm('https://ws.slack.com/oauth/v2/authorize'),
-    'home(): our install / oauth page yes 2/2 · other app / general / consent no 3/3');
-  T.S.app = null;
+    && !hm('https://app.slack.com/app-settings/TOTHER0001/AFAKE12345/oauth') && !hm('https://api.slack.com/apps/AOTHER0001/install-on-team') && !hm('https://api.slack.com/apps/AFAKE12345/general') && !hm('https://ws.slack.com/oauth/v2/authorize'),
+    'home(): our install / oauth page yes 2/2 · other workspace / other app / general / consent no 4/4');
+  T.S.app = null; T.S.team = null;
   ok(Object.keys(T.CLICKS).every(k => T.specOk(T.CLICKS, k)), 'every row of the click table passes DENY (' + Object.keys(T.CLICKS).length + ' rows)');
 
   await browser.close();

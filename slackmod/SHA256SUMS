@@ -1,4 +1,4 @@
-0370d9520aa14f83f5957aa2b297af7fa7f5f80e39a1caef2dc2fade0c5aad12  ./MANIFEST.txt
+37da884b21678670390b1854b08e52b27df7a11a482d19903ca4c40bcfa8b0b1  ./MANIFEST.txt
 8ccc0a5cee572f8c27c7a916b73bb6f9406da68bf23a5bf2eb346368e37a593a  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
 9109a70b164b9abe881ca98ebde2d8a3ca4bacbcaf6d3907caa5ba8aa265133c  ./app/channel-server/BRIDGE-SOURCE.txt
@@ -87,8 +87,8 @@ c603f8626b577389ab3226656a4421cf47e8a2d38eba6dc067bb26315bf5e32b  ./app/mods-har
 15d18c56d40a33a0e20719d7db93bd0507c6f610f9e02dcd98a66779a95f8ea0  ./app/mods-harness/setup/lib/projects.py
 73967cf564c84d008027b5b826392e49c6ce1be6c2b16680029a3d55714d26bb  ./app/mods-harness/setup/lib/recommend.py
 4b7c078b5577daed9fb944698061ced37f94d8204d9796393309c3ca91d8471e  ./app/mods-harness/setup/lib/role-default.sh
-8c93ca7abccd1e3d874124c507ee84b2ef322f7a0d3c0800d31092fd79ff365d  ./app/mods-harness/setup/lib/slack-app-auto.py
-e232ed3d4ebc8546383335d9647d1fa9727e1bf2a6dd0d94e8bf2d740963e3e1  ./app/mods-harness/setup/lib/slack-app-driver.js
+eaacd65ae60fe1f954281baf3c289a4be7ca8fdf73b22597bd5aee8f42908b9b  ./app/mods-harness/setup/lib/slack-app-auto.py
+5ae38078fad59ba8505e30fffd4ff530006111636c657abd55dd1026bc19aea2  ./app/mods-harness/setup/lib/slack-app-driver.js
 c33138697e83cd7092fc4b8322634edd97495e5713f35b30f669854795c38ed3  ./app/mods-harness/setup/lib/slack-id.py
 b39a702dc46bf815019387a3aedca36d1925d1a4bf9acc8a1c6f835d4d0d5c60  ./app/mods-harness/setup/lib/slack-ids-driver.js
 d609026b7194a34103e222f14132743911db715e74b185b48d66f3fcd2aaaf97  ./app/mods-harness/setup/lib/slack-ids.py
@@ -195,7 +195,7 @@ e870320c602dec4c81b416244d1b8edce02c0fb0b5f36c4c619e199411a87fe8  ./app/mods-har
 0452b5af46d43dc40f55da21be8772282d555a59d4535ed7d9d450128e45b23e  ./app/mods-harness/tools/web-board/setup.mjs
 1e8ee42064c0d0e1d9fa14d6f358026f6ffa172a0dad0562d0e24ab0ffe097f2  ./app/mods-harness/tools/web-board/web.example.json
 9bb7ac9744e6326207c51501afdc1e84a2686bf8041ec60af6a8377611239217  ./app/mods-harness/types/index.d.ts
-77cfc77806d8b0af03708ce15b5a32dfdc1c86a0c3d0d6098f1c35744052a656  ./bin/slackmod
+0c5d9c89afbefc7bfab5fb06c4c0df5f5bf74fc3eb941eb9a463f0dfb20bc323  ./bin/slackmod
 948ee869a0e3862680107e846e63e396bf141eaaeaf281b522fdccd18be5c273  ./config.example.json
 6fa59dff6a2bfb361decabd4e2d2ee617853197f657273db7921cc54ecace434  ./hooks/pass.sh
 092f3af8fb0b23c27193e0dcd2b8a04c0bc25bf171485b6e8e0a27dc3ddd18de  ./install.sh

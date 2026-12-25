@@ -6,7 +6,7 @@ P=0; F=0
 t() {  # kind input want_rc want_out_or_prefix
   local out rc
   out="$(python3 -I "$S" "$1" "$2")"; rc=$?
-  if [ "$rc" = "$3" ] && case "$out" in "$4"*) true ;; *) false ;; esac; then P=$((P+1)); else F=$((F+1)); echo "FAIL [$1] «$2» → rc $rc «$out» (want rc $3 «$4…»)"; fi
+  if [ "$rc" = "$3" ] && case "$out" in "$4"*) true ;; *) false ;; esac; then P=$((P+1)); else F=$((F+1)); echo "FAIL [$1] «$2» → rc $rc «${out}» (want rc $3 «$4…»)"; fi
 }
 t channel 'https://example.slack.com/archives/CX123ABCD45' 0 CX123ABCD45
 t channel '  <https://example.slack.com/archives/CX123ABCD45>  ' 0 CX123ABCD45

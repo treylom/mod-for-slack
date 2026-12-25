@@ -467,7 +467,7 @@ set_token() {
   local bot="$1" bt at
   load "$bot"
   echo "$bot 의 Slack 앱 토큰 2개를 넣습니다."
-  echo "  · 토큰은 브라우저의 Slack 앱 설정 화면(https://api.slack.com/apps → 앱 «mod-for-slack $bot»)에서 복사합니다."
+  echo "  · 토큰은 브라우저의 Slack 앱 설정 화면(https://api.slack.com/apps → 앱 «mod-for-slack ${bot}»)에서 복사합니다."
   echo "  · 붙여 넣어도 화면에 아무것도 안 나옵니다(별표도 없음). 안 보여도 들어간 것입니다 — 붙여 넣은 뒤 Enter 를 한 번 누르세요."
   echo "  · 그림이 있는 안내: 받은 폴더의 docs/slack-app.md 2·3절"
   echo "  · 순서를 바꿔 넣거나 덜 복사하면 영어 한 줄 «the first value must be the Bot User OAuth Token (starts with xoxb-) — nothing saved»"
@@ -547,7 +547,7 @@ rename_bot() {
   fi
   echo "$old → $new: 봇 폴더 · Slack 토큰 · 설정 · 별칭을 옮겼습니다(토큰은 다시 넣지 않아도 됩니다) · 켜기: slackmod start $new · 새 터미널에서 별칭 $new"
   echo "성격(말투 · 하는 일)은 봇 작업 폴더의 persona.md 와 CLAUDE.md 에 있습니다 — 그 두 파일을 고치면 다음 켜기부터 적용"
-  echo "Slack 에 보이는 이름(앱 이름 «mod-for-slack $old» · 봇 표시 이름 «$old»)은 Slack 쪽 설정이라 그대로입니다 — 바꾸려면 api.slack.com/apps 에서 그 앱 → App Home 의 표시 이름(Display Name)"
+  echo "Slack 에 보이는 이름(앱 이름 «mod-for-slack ${old}» · 봇 표시 이름 «${old}»)은 Slack 쪽 설정이라 그대로입니다 — 바꾸려면 api.slack.com/apps 에서 그 앱 → App Home 의 표시 이름(Display Name)"
   echo "되돌리기: slackmod rename $new $old"
   return 0
 }

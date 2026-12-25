@@ -134,7 +134,7 @@ un="$(printf '%s' "$(line1)" | sed -n 's/.*user_name="\([^"]*\)".*/\1/p')"
 for ch in "proj-marketing-2026-q4-launch" "very_long_channel_name_with_undersc_9"; do   # real channel names (lower case · digits · - · _) stay readable
   sc h6b "{\"lookChannel\":[{\"state\":\"channel\",\"team\":\"$TT\",\"channel\":\"$CC\",\"channel_name\":\"$ch\"}],\"readProfile\":[$PR]}"
   wr h6b ids
-  [ "$RC" = 0 ] && printf '%s' "$(line1)" | grep -q "channel_name=\"$ch\"" && ok "h a long channel name «$ch» (${#ch} characters, - and _) is NOT hidden" || no "h6b $ch: rc $RC · $OUT"
+  [ "$RC" = 0 ] && printf '%s' "$(line1)" | grep -q "channel_name=\"$ch\"" && ok "h a long channel name «${ch}» (${#ch} characters, - and _) is NOT hidden" || no "h6b $ch: rc $RC · $OUT"
 done
 sc h7 "{\"lookChannel\":[$LC],\"readProfile\":[{\"state\":\"partial\",\"reason\":\"${XB}1234-5678\"}]}"
 wr h7 ids
@@ -174,7 +174,7 @@ wr i5 ids --wait 2
 [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -q 'reason=no-result' && ok "i result lines without this run's marker are ignored" || no "i5: rc $RC · $OUT"
 for args in 'bogus' 'ids --wait abc' 'ids --wait 99999' 'ids --not' 'ids --not c0ab12cd34' 'ids --not UXAB12CD34' 'ids --channel CXAB12CD34' 'guests --not CXAB12CD34' 'guests --owner CXAB12CD34' 'guests --channel UXAB12CD34' 'ids --wait 1 --x'; do
   OUT="$(SLACKMOD_ASIDE="$T/bin/aside" FAKE_ASIDE_SCENARIO="$T/sc-a.json" python3 -I "$IDS" $args 2>&1)"; RC=$?
-  [ "$RC" = 2 ] && ok "i usage «$args» → rc 2" || no "i usage $args → rc $RC"
+  [ "$RC" = 2 ] && ok "i usage «${args}» → rc 2" || no "i usage $args → rc $RC"
 done
 OUT="$(python3 -I "$IDS" 2>&1)"; RC=$?
 [ "$RC" = 2 ] && ok "i no command → rc 2" || no "i no command rc $RC"

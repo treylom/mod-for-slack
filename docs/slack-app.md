@@ -15,7 +15,7 @@ mod-for-slack 봇 하나는 Slack 앱 하나를 씁니다. 봇이 둘이면 앱�
 
 ## 1. 매니페스트로 앱 만들기
 
-1. <https://api.slack.com/apps> 를 열고 **Create New App** 을 누릅니다.
+1. <https://api.slack.com/apps> 를 열고 **Create New App** 을 누릅니다. 앱을 처음 만드는 계정이면 버튼 이름이 **Create an App** 입니다.
 
    ![Your Apps 화면 오른쪽 위의 Create New App 버튼](img/slack-app/01-create-new-app.png)
 
@@ -29,7 +29,8 @@ mod-for-slack 봇 하나는 Slack 앱 하나를 씁니다. 봇이 둘이면 앱�
 
    ![매니페스트를 붙여 넣고 워크스페이스를 고른 화면(워크스페이스 이름·로고는 가림)](img/slack-app/03-manifest-and-workspace.png)
 
-4. 검토 화면에 권한 8개 · 이벤트 2개가 보이면 **Create**.
+4. 검토 화면에 권한 8개, 이벤트 2개가 보이면 **Create**를 누르세요. 버튼 이름이 **Create and Install**로 나오면 누른 뒤 설치 허용 화면이 바로 뜹니다. 여기서 **허용**(Allow)을 누르면 3절의 설치 단계까지 함께 끝난 것이니, 2절을 마친 뒤 3절에서는 봇 토큰만 복사하시면 됩니다.
+   - 허용을 누른 뒤 **Go to App Settings** 버튼이 나오면 눌러서 앱 설정 화면으로 가세요.
 
    ![Review your app 화면 — What it can do in Slack (8) · What it can respond to in Slack (2)](img/slack-app/04-review-and-create.png)
 

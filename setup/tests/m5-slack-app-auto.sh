@@ -4,7 +4,7 @@
 #      the person's steps, «after Create: the address bar only», keys sealed in the page, bait buttons never clicked, no other
 #      app, signed out, admin approval, dialog closed, the fences (where · DENY · go). SKIP when no Playwright/Chromium is here.
 #   B. slack-app-auto.py with a stand-in «aside» (fake-aside.py): exit codes, the result whitelist, unsealing with the run's own
-#      pads, saving through «slackmod set-token» on stdin, and that nothing from the browser session (banner · noise · bait
+#      key, saving through «slackmod set-token» on stdin, and that nothing from the browser session (banner · noise · bait
 #      token words) reaches its output.
 #   C. open-terminal.sh --tokens-saved: the new window skips «slackmod set-token».
 #   bash setup/tests/m5-slack-app-auto.sh        rc 0 = all PASS (SKIP lines do not fail)
@@ -56,30 +56,79 @@ wr() { local s="$1"; shift; : > "$T/calls.log"; rm -f "$T/root/got-tokens" "$T/r
 clean_out() { if printf '%s' "$OUT" | grep -Eq "$BAIT_RE"; then no "$1: output repeats browser text: $(printf '%s' "$OUT" | grep -E "$BAIT_RE" | head -1)"; else ok "$1: output has no browser text / token words"; fi; }
 calls() { tr '\n' ' ' < "$T/calls.log" | sed 's/ $//'; }
 
-OP='{"state":"pick-workspace"}'; RV='{"state":"review"}'; WT='{"state":"waiting"}'; CR='{"state":"created","app":"AFAKE12345","by":"wizard"}'
+OP='{"state":"pick-workspace"}'; RV='{"state":"review"}'; WT='{"state":"waiting"}'; CR='{"state":"made","by":"wizard"}'
 IR='{"state":"install-ready","app":"AFAKE12345","diag":"3=empty,20=approved"}'
 IW='{"state":"install-wait","app":"AFAKE12345","reason":"install-greyed","diag":"3=empty,20=empty"}'
 
 sc created "{\"open\":[$OP],\"waitReview\":[$WT,$RV],\"create\":[$CR]}"
 wr created run --bot research --wait 60
 [ "$RC" = 0 ] && printf '%s' "$OUT" | grep -qx 'SLACKMOD_APP state=created app=AFAKE12345' && ok "B created (no keys): rc 0 · state line" || no "B created: rc $RC · $OUT"
-case "$(calls)" in "define pads=0 keys=None name=mod-for-slack research open waitReview waitReview create exit") ok "B created: calls = define open wait×2 create exit (no keys call · no pads sent)" ;; *) no "B created calls: $(calls)" ;; esac
+case "$(calls)" in "define pub=0 keys=None name=mod-for-slack research open waitReview waitReview create confirm exit") ok "B created: calls = define open wait×2 create confirm exit (no keys call · no public key sent)" ;; *) no "B created calls: $(calls)" ;; esac
 clean_out "B created"
 
 sc saved "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[$IR],\"keysBot\":[\"KEYS_GOOD\"]}"
 wr saved run --bot research --keys --root "$T/root"
 [ "$RC" = 0 ] && printf '%s' "$OUT" | grep -qx 'SLACKMOD_APP state=saved app=AFAKE12345' && ok "B saved: rc 0 · state=saved (keysBot gave no diagnosis → no diag=)" || no "B saved: rc $RC · $OUT"
-[ "$(calls)" = "define pads=2 keys=True name=mod-for-slack research open waitReview create keysApp installWait keysBot exit" ] && ok "B saved: calls = … keysApp installWait keysBot (one wait statement when the page is live at once)" || no "B saved calls: $(calls)"
+[ "$(calls)" = "define pub=1 keys=True name=mod-for-slack research open waitReview create confirm keysApp installWait keysBot exit" ] && ok "B saved: calls = … keysApp installWait keysBot (one wait statement when the page is live at once)" || no "B saved calls: $(calls)"
 XB="xo""xb-"; XA="xa""pp-"   # split: the trace scan must not see a token shape
 want="$(printf '%s\n%s' "${XB}0000000000-1111111111111-BAITBOTTOKENBAITBOT01" "${XA}1-AFAKE12345-0000000000000-BAITAPPTOKENBAITAPPTOKENBAITAPPTOKEN0123456789")"
-[ "$(cat "$T/root/got-tokens" 2>/dev/null)" = "$want" ] && [ "$(cat "$T/root/got-bot")" = research ] && ok "B saved: set-token research got bot token then app token on stdin (unsealed with the run's pads)" || no "B saved: set-token got something else"
-grep -q '^define pads=2 keys=True' "$T/calls.log" && ok "B saved: two pads + keys sent with the define line" || no "B saved: $(calls)"
+[ "$(cat "$T/root/got-tokens" 2>/dev/null)" = "$want" ] && [ "$(cat "$T/root/got-bot")" = research ] && ok "B saved: set-token research got bot token then app token on stdin (unsealed with the run's key)" || no "B saved: set-token got something else"
+grep -q '^define pub=1 keys=True' "$T/calls.log" && ok "B saved: one public key + keys sent with the define line" || no "B saved: $(calls)"
 clean_out "B saved"
+# an aside that keeps everything a session said (Aside does so for some sessions): the record must not open a token
+: > "$T/rec.txt"; export FAKE_ASIDE_TRANSCRIPT="$T/rec.txt"; wr saved run --bot research --keys --root "$T/root"; unset FAKE_ASIDE_TRANSCRIPT
+python3 -I - "$T/rec.txt" <<'EOP' && ok "B the session's record: the public key and two sealed values are there, neither a token nor anything secret that opens them" || no "B the session's record"
+import json, re, sys
+t = open(sys.argv[1], encoding='utf-8').read()
+assert len(set(re.findall(r'"pub": "([A-Za-z0-9+/=]{500,})"', t))) == 1
+sealed = re.findall(r'"(?:app|bot)_sealed": "([A-Za-z0-9+/]{512})"', t)
+assert len(sealed) == 2 and sealed[0] != sealed[1]
+assert 'BAITBOTTOKEN' not in t and 'BAITAPPTOKEN' not in t and 'PRIVATE' not in t
+assert not re.search(r'pad(App|Bot)": "', t)
+# every other long value in the record would have to be one of these three
+rest = t
+for v in sealed + re.findall(r'"pub": "([A-Za-z0-9+/=]{500,})"', t): rest = rest.replace(v, '')
+assert not re.search(r'[A-Za-z0-9+/=]{200,}', rest)
+EOP
+sc killnode "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[\"KILL_NODE\"],\"keysBot\":[\"KEYS_GOOD\"]}"
+wr killnode run --bot research --keys --root "$T/root"
+[ "$RC" = 14 ] && [ "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" = 2 ] && printf '%s' "$OUT" | grep -qx 'SLACKMOD_APP state=not-saved app=AFAKE12345 reason=token-shape' && printf '%s' "$OUT" | grep -q '앱과 열쇠는 만들었지만' && [ ! -f "$T/root/got-tokens" ] \
+  && case "$(calls)" in *"installWait killed-node keysBot exit") true ;; *) false ;; esac && ok "B node dies in the middle: rc 14 · says the app and tokens exist · aside closed" || no "B node dies: rc $RC · $OUT · $(calls)"
+clean_out "B node dies"
+for rs in no-app-page review-modal moved; do
+  sc maybe "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[{\"state\":\"fallback\",\"reason\":\"$rs\"}]}"
+  wr maybe run --bot research
+  [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -q '앱이 이미 만들어졌을 수 있으니, .*앱 목록(https://api.slack.com/apps)을 먼저 확인.*«mod-for-slack research»가 있으면 안내서 2절부터, 없으면 1절부터 진행.*둘이면 어느 것인지 확인한 뒤 이어 가고, 모르면 둘 다 두고 멈추세요' && ok "B stopped past Next, app unknown ($rs): look at the app list first" || no "B maybe $rs: rc $RC · $OUT"
+done
+for rs in no-answer other-app; do   # confirm() could not tell which app: no key step runs, nothing is saved, no app is named
+  sc wrong "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"confirm\":[{\"state\":\"fallback\",\"reason\":\"$rs\"}],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[$IR],\"keysBot\":[\"KEYS_GOOD\"]}"
+  wr wrong run --bot research --keys --root "$T/root"
+  [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -qx "SLACKMOD_APP state=fallback reason=$rs" && printf '%s' "$OUT" | grep -q '앱이 이미 만들어졌을 수 있으니' && [ ! -f "$T/root/got-tokens" ] \
+    && case "$(calls)" in *"create confirm exit") true ;; *) false ;; esac && ok "B which app is not sure ($rs): no key step · nothing saved · look at the app list first" || no "B wrong $rs: rc $RC · $OUT · $(calls)"
+done
+sc unconf "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[{\"state\":\"created\",\"app\":\"AFAKE12345\"}],\"keysApp\":[\"KEYS_GOOD\"]}"
+wr unconf run --bot research --keys --root "$T/root"
+[ "$RC" = 12 ] && case "$(calls)" in *"create exit") true ;; *) false ;; esac && ok "B «created» without confirm() does not count" || no "B unconfirmed: rc $RC · $OUT · $(calls)"
+for rs in moved pressed; do
+  sc maybe2 "{\"open\":[$OP],\"waitReview\":[{\"state\":\"fallback\",\"reason\":\"$rs\"}]}"
+  wr maybe2 run --bot research --wait 0
+  [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -q '앱이 이미 만들어졌을 수 있으니' && ! printf '%s' "$OUT" | grep -q '만들지 않았습니다' && ok "B the person moved on or pressed Create by themselves ($rs): the same words" || no "B maybe2 $rs: rc $RC · $OUT"
+done
+sc early '{"open":[{"state":"fallback","reason":"continue"}]}'
+wr early run --bot research
+[ "$RC" = 12 ] && ! printf '%s' "$OUT" | grep -q '이미 만들어졌을' && ok "B stopped before Next: no such words" || no "B early: rc $RC · $OUT"
+mkdir -p "$T/oddnode"; printf '#!/bin/sh\necho "Now using node v22"\nexec sleep 5\n' > "$T/oddnode/node"; chmod 755 "$T/oddnode/node"
+PATH_KEEP="$PATH"; PATH="$T/oddnode:$PATH"; wr saved run --bot research --keys --root "$T/root"; PATH="$PATH_KEEP"
+[ "$RC" = 13 ] && printf '%s' "$OUT" | grep -q 'reason=no-node' && [ ! -s "$T/calls.log" ] && ok "B node prints something else first: rc 13 before any app is made" || no "B odd node: rc $RC · $OUT"
+sc nonode "{\"open\":[$OP]}"
+mkdir -p "$T/nonode"; for s in python3 env sh; do ln -sf "$(command -v "$s")" "$T/nonode/$s"; done; : > "$T/calls.log"
+OUT="$(HOME="$T/nonode" PATH="$T/nonode" SLACKMOD_ASIDE="$T/bin/aside" FAKE_ASIDE_SCENARIO="$T/sc-nonode.json" FAKE_ASIDE_LOG="$T/calls.log" python3 -I "$AUTO" run --bot research --keys --root "$T/root" 2>&1)"; RC=$?
+[ "$RC" = 13 ] && printf '%s' "$OUT" | grep -q 'state=runner reason=no-node' && [ ! -s "$T/calls.log" ] && ok "B no node: rc 13 · aside not even started" || no "B no node: rc $RC · $OUT"
 
-sc wrongpad "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[\"KEYS_WRONG\"],\"installWait\":[$IR],\"keysBot\":[\"KEYS_WRONG\"]}"
-wr wrongpad run --bot research --keys --root "$T/root"
-[ "$RC" = 14 ] && [ ! -f "$T/root/got-tokens" ] && ok "B sealed with other pads: rc 14 · nothing handed to set-token" || no "B wrong pad: rc $RC"
-clean_out "B wrong pad"
+sc wrongkey "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[\"KEYS_WRONG\"],\"installWait\":[$IR],\"keysBot\":[\"KEYS_WRONG\"]}"
+wr wrongkey run --bot research --keys --root "$T/root"
+[ "$RC" = 14 ] && [ ! -f "$T/root/got-tokens" ] && ok "B sealed with another key: rc 14 · nothing handed to set-token" || no "B wrong key: rc $RC"
+clean_out "B wrong key"
 
 : > "$T/root/fail"
 wr saved run --bot research --keys --root "$T/root"
@@ -89,11 +138,11 @@ rm -f "$T/root/fail"
 
 sc login '{"open":[{"state":"login","reason":"sign-in"}]}'
 wr login run --bot research
-[ "$RC" = 10 ] && [ "$(calls)" = "define pads=0 keys=None name=mod-for-slack research open exit" ] && ok "B signed out: rc 10 · stops after open" || no "B login: rc $RC · $(calls)"
+[ "$RC" = 10 ] && [ "$(calls)" = "define pub=0 keys=None name=mod-for-slack research open exit" ] && ok "B signed out: rc 10 · stops after open" || no "B login: rc $RC · $(calls)"
 
 sc wait "{\"open\":[$OP],\"waitReview\":[$WT]}"
 wr wait run --bot research --wait 0
-[ "$RC" = 11 ] && ok "B no Next in time: rc 11" || no "B wait: rc $RC"
+[ "$RC" = 11 ] && printf '%s' "$OUT" | grep -q '앱은 만들지 않았습니다' && ok "B no Next in time: rc 11" || no "B wait: rc $RC"
 sc cancel "{\"open\":[$OP],\"waitReview\":[{\"state\":\"cancelled\"}]}"
 wr cancel run --bot research
 [ "$RC" = 11 ] && ok "B dialog closed: rc 11" || no "B cancel: rc $RC"
@@ -106,9 +155,21 @@ sc keysfail "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[
 wr keysfail run --bot research --keys --root "$T/root"
 [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -qx 'SLACKMOD_APP state=fallback app=AFAKE12345 reason=gen-token' && ok "B keys step fails: rc 12 · app id kept in the line" || no "B keysfail: rc $RC · $OUT"
 
-sc person "{\"open\":[$OP],\"waitReview\":[{\"state\":\"created\",\"app\":\"AFAKE12345\",\"by\":\"person\"}],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[$IR],\"keysBot\":[\"KEYS_GOOD\"]}"
+# where it stopped, in words: before «허용» = not installed by us · after it (or no answer) = perhaps installed. An app that is not ours is not taken
+for c in "keysApp|gen-token|not" "installWait|install-denied|not" "keysBot|consent|not" "keysBot|allow|not" "keysBot|after-allow|maybe" "keysBot|bot-token|maybe" "keysBot|exception|maybe"; do
+  IFS='|' read -r st rs wd <<< "$c"; KA='"KEYS_GOOD"'; WI="$IR"; KB='"KEYS_GOOD"'; X="{\"state\":\"fallback\",\"reason\":\"$rs\"}"
+  case "$st" in keysApp) KA="$X" ;; installWait) WI="$X" ;; *) KB="$X" ;; esac
+  sc words "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[$KA],\"installWait\":[$WI],\"keysBot\":[$KB]}"
+  wr words run --bot research --keys --root "$T/root"
+  if [ "$wd" = not ]; then W1='«허용»은 마법사가 누르지 않고 멈췄습니다'; W0='이미 설치됐을 수'; else W1='이미 설치됐을 수 있습니다'; W0='누르지 않고'; fi
+  [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -q "app=AFAKE12345 reason=$rs" && printf '%s' "$OUT" | grep -q "$W1" && ! printf '%s' "$OUT" | grep -q "$W0" && [ ! -f "$T/root/got-tokens" ] && ok "B words: $st stopped with $rs → $wd installed" || no "B words $c: rc $RC · $OUT"
+done
+sc otherapp "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"confirm\":[{\"state\":\"created\",\"app\":\"AFAKE99999\"}],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[$IR],\"keysBot\":[\"KEYS_GOOD\"]}"
+wr otherapp run --bot research --keys --root "$T/root"
+[ "$RC" = 12 ] && [ ! -f "$T/root/got-tokens" ] && ok "B the key steps answer for another app than confirm(): nothing saved" || no "B otherapp: rc $RC · $OUT"
+sc person "{\"open\":[$OP],\"waitReview\":[{\"state\":\"made\",\"by\":\"person\"}],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[$IR],\"keysBot\":[\"KEYS_GOOD\"]}"
 wr person run --bot research --keys --root "$T/root"
-[ "$RC" = 0 ] && case "$(calls)" in *"waitReview keysApp installWait keysBot exit") true ;; *) false ;; esac && ok "B person pressed Create: keys still run (no create call)" || no "B person: rc $RC · $(calls)"
+[ "$RC" = 0 ] && case "$(calls)" in *"waitReview confirm keysApp installWait keysBot exit") true ;; *) false ;; esac && ok "B person pressed Create: keys still run (no create call)" || no "B person: rc $RC · $(calls)"
 sc forged '{"open":["FORGED_ONLY"]}'
 wr forged run --bot research
 [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -q 'reason=no-result' && ! printf '%s' "$OUT" | grep -q AEVIL && ok "B result lines without this run's marker are ignored (2 forged → no-result)" || no "B forged: rc $RC · $OUT"
@@ -117,7 +178,7 @@ case "$(calls)" in *) : ;; esac
 # R2 5th run (2026-11-07): «Install to …» greyed on a new app → the wizard reloads the page (installWait) up to --install-wait
 sc waitok "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[$IW,$IW,$IR],\"keysBot\":[\"KEYS_GOOD_DIAG\"]}"
 wr waitok run --bot research --keys --root "$T/root"
-[ "$(calls)" = "define pads=2 keys=True name=mod-for-slack research open waitReview create keysApp installWait installWait installWait keysBot exit" ] && ok "B greyed twice then live: installWait ×3 then keysBot" || no "B waitok calls: $(calls)"
+[ "$(calls)" = "define pub=1 keys=True name=mod-for-slack research open waitReview create confirm keysApp installWait installWait installWait keysBot exit" ] && ok "B greyed twice then live: installWait ×3 then keysBot" || no "B waitok calls: $(calls)"
 printf '%s' "$OUT" | grep -qx 'SLACKMOD_APP state=saved app=AFAKE12345 diag=3=empty,20=empty,37=empty,55=approved,56=approved' && [ "$RC" = 0 ] && [ -s "$T/root/got-tokens" ] && ok "B saved after the wait: rc 0 · the result line carries keysBot's diagnosis (age=status per load)" || no "B waitok: rc $RC · $OUT"
 sc waitno "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[$IW]}"
 t0=$(date +%s); wr waitno run --bot research --keys --root "$T/root" --install-wait 3; t1=$(date +%s)
@@ -126,7 +187,7 @@ t0=$(date +%s); wr waitno run --bot research --keys --root "$T/root" --install-w
   && ok "B never live within --install-wait 3: rc 12 · install-greyed + diag · no keysBot · $((t1 - t0)) s" || no "B waitno: rc $RC · $OUT · $(calls) · $((t1 - t0)) s"
 [ "$(grep -c '^installWait$' "$T/calls.log")" -le 2 ] && ok "B a wait statement that comes back at once does not spin ($(grep -c '^installWait$' "$T/calls.log") calls in 3 s)" || no "B spin: $(grep -c '^installWait$' "$T/calls.log") calls"
 wr saved run --bot research --keys --root "$T/root" --install-wait 0
-[ "$RC" = 0 ] && [ "$(calls)" = "define pads=2 keys=True name=mod-for-slack research open waitReview create keysApp keysBot exit" ] && ok "B --install-wait 0: no wait statement (keysBot's own three loads only)" || no "B iw0: rc $RC · $(calls)"
+[ "$RC" = 0 ] && [ "$(calls)" = "define pub=1 keys=True name=mod-for-slack research open waitReview create confirm keysApp keysBot exit" ] && ok "B --install-wait 0: no wait statement (keysBot's own three loads only)" || no "B iw0: rc $RC · $(calls)"
 sc waitflags "{\"open\":[$OP],\"waitReview\":[$RV],\"create\":[$CR],\"keysApp\":[\"KEYS_GOOD\"],\"installWait\":[{\"state\":\"install-wait\",\"app\":\"AFAKE12345\",\"reason\":\"install-greyed\",\"diag\":\"2=approved+bt,19=approved+h,35=empty+ebht\"}]}"
 wr waitflags run --bot research --keys --root "$T/root" --install-wait 1
 [ "$RC" = 12 ] && printf '%s' "$OUT" | grep -qx 'SLACKMOD_APP state=fallback app=AFAKE12345 reason=install-greyed diag=2=approved+bt,19=approved+h,35=empty+ebht' && ok "B diag letters b·h·t (tool-side causes) passed on" || no "B waitflags: rc $RC · $OUT"
