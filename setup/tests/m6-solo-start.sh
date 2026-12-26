@@ -8,8 +8,9 @@
 #   ⑧ «start» on a bot that is already up (12-27): same shape = the old line only · model / effort / permission changed · Slack token
 #      added later · ps empty or arguments hidden = «확인하지 못했습니다», no ★ · Claude Code gone (window left at a shell) —
 #      always rc 0, the process in the window is never touched · at that shell: a background job = still «꺼져», another program in
-#      front = «확인하지 못했습니다», claude started by hand = ★ «이 키트로 켠 것이 아닌 …»  ⑨ Slack bot: up and quiet · bridge gone ·
-#      main window gone  ⓪ sub-session windows inherit both auto-update words
+#      front = «확인하지 못했습니다», claude started by hand = ★ «이 키트로 켠 것이 아닌 …» (also with the launcher's own two options) ·
+#      another program with those options = «확인하지 못했습니다»  ⑨ Slack bot: up and quiet · bridge gone (also while a bridge of
+#      another install with the same bot name runs) · main window gone  ⓪ sub-session windows inherit both auto-update words
 #   bash setup/tests/m6-solo-start.sh        rc 0 = all PASS
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
@@ -134,6 +135,21 @@ if waitfor 20 running 'stub/claude --continue'; then
     ok "⑧ claude started by hand in the bot window → ★ «이 키트로 켠 것이 아닌 …» (not «꺼져 있고») · says the session ends · still running"
   else no "⑧ by hand rc=$RC: $OUT"; fi
 else no "⑧ the hand-started claude did not start"; fi
+stopped() { ! running "$1"; }
+: > "$H/claude-exit"; waitfor 20 stopped 'stub/claude --continue'; rm -f "$H/claude-exit"
+# the launcher's two options alone do not make it this bot: by hand with the same options · another program with the same options
+typed "'$T/stub/claude' --session-id 11111111-1111-4111-8111-111111111111 --append-system-prompt-file /dev/null"
+if waitfor 20 running 'stub/claude --session-id 11111111'; then
+  SM start lead
+  differs '이 키트로 켠 것이 아닌 Claude Code 가 돌고 있음' && ok "⑧ claude by hand with --session-id and --append-system-prompt-file → still ★ «이 키트로 켠 것이 아닌 …»" || no "⑧ by hand + options rc=$RC: $OUT"
+else no "⑧ the hand-started claude (options) did not start"; fi
+: > "$H/claude-exit"; waitfor 20 stopped 'stub/claude --session-id 11111111'; rm -f "$H/claude-exit"
+printf '#!/bin/sh\nsleep 45\n' > "$T/stub/other-tool"; chmod 755 "$T/stub/other-tool"
+typed "'$T/stub/other-tool' --session-id 22222222-2222-4222-8222-222222222222 --append-system-prompt-file /x/claude"
+if waitfor 20 running 'stub/other-tool --session-id'; then
+  SM start lead
+  [ $RC -eq 0 ] && [ "$OUT" = "$UNKNOWN" ] && ok "⑧ another program with the same options → «확인하지 못했습니다»" || no "⑧ other program + options rc=$RC: $OUT"
+else no "⑧ the other program did not start"; fi
 SM stop lead
 TM has-session -t "=lead" && no "① stop: session still there" || { printf '%s' "$OUT" | grep -q '^lead: 껐습니다' && ok "① stop: session gone" || no "① stop: $OUT"; }
 
@@ -222,6 +238,14 @@ if waitfor 20 nobridge; then
   SM start lead --force
   [ $RC -eq 0 ] && printf '%s' "$OUT" | grep -q '^lead: 이미 켜져 있습니다 · ★ 지금 설정과 다릅니다: Slack 다리가 꺼져 있음$' && ok "⑨ bridge gone → ★ «Slack 다리가 꺼져 있음»" || no "⑨ bridge rc=$RC: $OUT"
 else no "⑨ the bridge stand-in did not stop"; fi
+mkdir -p "$T/other install/bin"   # another install with the same bot name: its bridge must not count for this one (ends by itself: a file, or 60 s)
+printf '#!/bin/sh\ni=0; while [ ! -e "%s" ] && [ $i -lt 120 ]; do sleep 0.5; i=$((i + 1)); done\n' "$T/other-exit" > "$T/other install/bin/slackmod"
+sh "$T/other install/bin/slackmod" _run-bridge lead &
+if waitfor 20 running 'other install/bin/slackmod _run-bridge lead'; then
+  SM start lead --force
+  [ $RC -eq 0 ] && printf '%s' "$OUT" | grep -q '^lead: 이미 켜져 있습니다 · ★ 지금 설정과 다릅니다: Slack 다리가 꺼져 있음$' && ok "⑨ bridge gone while another install's bridge «lead» runs → still ★ «Slack 다리가 꺼져 있음»" || no "⑨ other bridge rc=$RC: $OUT"
+else no "⑨ the other install's bridge did not start"; fi
+: > "$T/other-exit"
 TM kill-window -t "=lead:main"
 SM start lead --force
 [ $RC -eq 0 ] && printf '%s' "$OUT" | grep -q '^lead: 이미 켜져 있습니다 · ★ 지금 설정과 다릅니다: 봇 창(main)이 없음$' && ok "⑨ main window gone → ★ «봇 창(main)이 없음»" || no "⑨ no main rc=$RC: $OUT"

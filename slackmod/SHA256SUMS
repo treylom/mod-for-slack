@@ -1,4 +1,4 @@
-e0297e8b5fa73c39c29bed5d95154c78cb4eb5626025341cf89e93bea6f3fe14  ./MANIFEST.txt
+a287fd7e2c97ec8f29d5b66c3abbe9fce5a9573a6414d929579f9a3b0d287cf7  ./MANIFEST.txt
 ba92b0dd7fc441275e505aac28a30b6026cbc429139cd90a72d8c176ceaf11d8  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
 9109a70b164b9abe881ca98ebde2d8a3ca4bacbcaf6d3907caa5ba8aa265133c  ./app/channel-server/BRIDGE-SOURCE.txt
@@ -195,7 +195,7 @@ e870320c602dec4c81b416244d1b8edce02c0fb0b5f36c4c619e199411a87fe8  ./app/mods-har
 0452b5af46d43dc40f55da21be8772282d555a59d4535ed7d9d450128e45b23e  ./app/mods-harness/tools/web-board/setup.mjs
 1e8ee42064c0d0e1d9fa14d6f358026f6ffa172a0dad0562d0e24ab0ffe097f2  ./app/mods-harness/tools/web-board/web.example.json
 9bb7ac9744e6326207c51501afdc1e84a2686bf8041ec60af6a8377611239217  ./app/mods-harness/types/index.d.ts
-f616f7a3a09b1734d8f471d1a99305e112c704830473eb5cf104363d834337d7  ./bin/slackmod
+528011d5491bc2f2fa2f13c569bf61e3b61f6f91000759c893384b787b3c63d4  ./bin/slackmod
 948ee869a0e3862680107e846e63e396bf141eaaeaf281b522fdccd18be5c273  ./config.example.json
 6fa59dff6a2bfb361decabd4e2d2ee617853197f657273db7921cc54ecace434  ./hooks/pass.sh
 092f3af8fb0b23c27193e0dcd2b8a04c0bc25bf171485b6e8e0a27dc3ddd18de  ./install.sh

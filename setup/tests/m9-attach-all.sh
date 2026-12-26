@@ -7,7 +7,8 @@
 #   ② macOS Terminal / iTerm2: one «open -a» per running, unviewed bot · off and already viewed bots skipped
 #   ③ the generated .command file, run with a bare environment like a new window, lands on that bot
 #   ④ WSL wt.exe · Linux x-terminal-emulator  ⑤ tmux · cmux · herdr · SSH · unknown terminal · no terminal · inside Claude Code
-#      = nothing opened, the line to type per bot  ⑥ the window tool fails = the line to type  ⑦ Linux: fails at once / stays open
+#      = nothing opened, the line to type per bot  ⑧ «start <name> --attach»: a name that is not a bot, or a bot that did not start,
+#      never opens a window — even when a tmux session of that name exists  ⑥ the window tool fails = the line to type  ⑦ Linux: fails at once / stays open
 #   bash setup/tests/m9-attach-all.sh        rc 0 = all PASS
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
@@ -127,4 +128,13 @@ LPATH="$T/linux:$STUBPATH"; VARS=(DISPLAY=:0 FAKE_RC=1); run_tty attach all
 VARS=(DISPLAY=:0 FAKE_HOLD=1); run_tty attach all
 [ $RC -eq 0 ] && has_line 'lead: 새 창을 열었습니다' && ! has_line '못 열었습니다' && ok "⑦ Linux: a terminal that stays open → «새 창을 열었습니다»" || no "⑦ linux hold rc=$RC: $OUT"
 TM detach-client -s watch
+# ⑧ a name this kit does not know (a tmux session of that name exists) · a registered bot that fails to start
+LPATH="$STUBPATH"; VARS=(TERM_PROGRAM=Apple_Terminal)
+TM new-session -d -s stranger -n main 'sleep 60'
+run_tty start stranger --attach
+[ $RC -ne 0 ] && [ "$(calls)" = 0 ] && ! has_line '새 창을 열었습니다' && ok "⑧ «start <not a bot> --attach»: refused · no window" || no "⑧ stranger rc=$RC calls=$(calls): $OUT"
+run_tty start docs --attach   # in bots.list, but nothing installed for it: the start fails while its session is up
+[ $RC -ne 0 ] && [ "$(calls)" = 0 ] && ! has_line '새 창을 열었습니다' && ok "⑧ «start <bot> --attach» when the start fails: no window" || no "⑧ docs rc=$RC calls=$(calls): $OUT"
+run_tty start lead --attach
+[ $RC -eq 0 ] && [ "$(calls)" = 1 ] && has_line 'lead: 새 창을 열었습니다 · 안 보이면 새 터미널 창에서: slackmod attach lead' && ok "⑧ positive pair: «start lead --attach» → one window · says what to type if it does not show" || no "⑧ lead rc=$RC calls=$(calls): $OUT"
 finish

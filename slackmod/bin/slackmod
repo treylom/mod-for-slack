@@ -424,7 +424,9 @@ running_diff() { # running_diff <bot> <full|solo> <tmux|herdr> (after load) → 
     if ! printf '%s\n' "$wins" | grep -qx main; then echo "봇 창(main)이 없음"; return 3; fi
     panes="$(tmux list-panes -t "=$bot:main" -F '#{pane_pid}' 2>/dev/null)"
     [ -n "$panes" ] || return 2
-    front="$(tmux list-panes -t "=$bot:main" -F '#{pane_current_command}' 2>/dev/null)"
+    # the shell's name only while that shell itself waits at its prompt — a script it runs is called «sh» too
+    front="$(tmux list-panes -t "=$bot:main" -F '#{pane_pid} #{pane_current_command}' 2>/dev/null | while read -r p c; do
+      ps -o pgid=,tpgid= -p "$p" 2>/dev/null | { read -r g t && [ "$g" = "$t" ] && echo "$c" || echo busy; }; done)"
   fi
   main_args 0 "$2"
   # panes = the main window's processes (tmux) · empty (herdr) = find this install's launcher for the bot
@@ -438,18 +440,27 @@ for line in sys.stdin.buffer.read().decode("utf-8", "replace").splitlines():
         procs[int(f[0])] = " " + f[2] + " "
         kids.setdefault(int(f[1]), []).append(int(f[0]))
 mark = " _run-main %s " % bot
-todo = [int(p) for p in panes if int(p) in procs] if panes else [p for p, a in procs.items() if " " + me + mark in a]
+def is_claude(a):   # the program itself (after sh/node/…), never a word among its arguments
+    a = re.sub(r"^(\S*/)?(sh|bash|zsh|dash|node|bun) ", "", a.strip())
+    first = a.split(" ", 1)[0]
+    return bool(claude) and (a + " ").startswith(claude + " ") or bool(re.search(r"(^|/)claude(\.exe)?$|/claude-code/|/claude/versions/", first))
+todo = [(int(p), False) for p in panes if int(p) in procs] if panes else [(p, False) for p, a in procs.items() if " " + me + mark in a]
 if not todo:
     sys.exit(2)
 run, launcher, by_hand = None, False, False
 while todo and run is None:
-    p = todo.pop(0)
+    p, ours = todo.pop(0)   # ours = under the launcher of THIS install for this bot; the two options alone prove nothing
     a = procs[p]
-    if " --session-id " in a and " --append-system-prompt-file " in a:
-        run = a
+    ours = ours or " " + me + mark in a
     launcher = launcher or mark in a
-    by_hand = by_hand or bool(re.search(r"(^|/)claude(\.exe)?( |$)|/claude-code/|/claude/versions/", a.strip())) or bool(claude) and " %s " % claude in a
-    todo += kids.get(p, [])
+    if is_claude(a):
+        if not ours:
+            by_hand = True
+        elif " --session-id " in a and " --append-system-prompt-file " in a:
+            run = a
+        else:
+            sys.exit(2)   # it is the bot, its arguments just cannot be read
+    todo += [(k, ours) for k in kids.get(p, [])]
 if run is None:
     if launcher:
         sys.exit(2)   # the launcher is still there: Claude Code runs under it, its arguments just cannot be read
@@ -467,7 +478,7 @@ if want and not has:
     why.append("Slack 연결 없이 켜져 있음")
 elif has and not want:
     why.append("Slack 연결을 켠 채임(지금 설정은 Slack 없이)")
-elif want and not any(" _run-bridge %s " % bot in a for a in procs.values()):
+elif want and not any(" %s _run-bridge %s " % (me, bot) in a for a in procs.values()):   # the bridge of THIS install
     why.append("Slack 다리가 꺼져 있음")
 def val(a, flag):
     m = re.findall(r" %s (\S+)" % flag, a)
@@ -722,7 +733,7 @@ attach_all() { # attach_all <bot>… → one window per running bot nobody is vi
   [ -n "$WT" ] || echo "$WHY — 봇마다 새 터미널 창(탭)에서 아래 한 줄을 치세요:"
   for b in $todo; do
     if [ -z "$WT" ]; then echo "  slackmod attach $b"
-    elif open_window "$b"; then echo "$b: 새 창을 열었습니다"
+    elif open_window "$b"; then echo "$b: 새 창을 열었습니다 · 안 보이면 새 터미널 창에서: slackmod attach $b"
     else echo "$b: 새 창을 못 열었습니다 — 새 터미널 창에서 아래 한 줄을 치세요:"; echo "  slackmod attach $b"; fi
   done
   return 0
@@ -804,9 +815,9 @@ case "$cmd" in
     done
     case "$want" in auto|tmux|herdr) ;; *) RC=2 die "--backend 는 auto · tmux · herdr 중 하나입니다 (받은 값: ${want:-빈 값})" ;; esac
     backend="$(pick_backend "$want")"
-    rc=0
-    for b in $(targets "$tgt"); do ( start_one "$b" "$force" "$backend" ) || rc=$?; done
-    if [ "$attach" = 1 ] && [ -n "$tgt" ]; then attach_all $(targets "$tgt")
+    rc=0; up=""   # up = the bots that are on now: only those get a window
+    for b in $(targets "$tgt"); do if ( start_one "$b" "$force" "$backend" ); then up="$up $b"; else rc=$?; fi; done
+    if [ "$attach" = 1 ] && [ -n "$tgt" ]; then attach_all $up
     elif [ "$tgt" = all ]; then unviewed_hint $(bots); fi
     exit $rc ;;
   stop)
