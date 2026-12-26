@@ -7,7 +7,9 @@
 #   ② negative pair: Slack chosen (slack.enabled true) and no token → rc 5 «Slack 토큰이 아직 없습니다 → slackmod set-token» · no session
 #   ⑧ «start» on a bot that is already up (12-27): same shape = the old line only · model / effort / permission changed · Slack token
 #      added later · ps empty or arguments hidden = «확인하지 못했습니다», no ★ · Claude Code gone (window left at a shell) —
-#      always rc 0, the process in the window is never touched  ⑨ Slack bot: up and quiet · bridge gone · main window gone
+#      always rc 0, the process in the window is never touched · at that shell: a background job = still «꺼져», another program in
+#      front = «확인하지 못했습니다», claude started by hand = ★ «이 키트로 켠 것이 아닌 …»  ⑨ Slack bot: up and quiet · bridge gone ·
+#      main window gone  ⓪ sub-session windows inherit both auto-update words
 #   bash setup/tests/m6-solo-start.sh        rc 0 = all PASS
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
@@ -53,6 +55,9 @@ gone() { ! kill -0 "$1" 2>/dev/null; }
 H="$T/home solo"
 inst "$H" False True || { no "install (수강생 · Slack 나중에) rc=$?"; tail -5 "$T/inst.txt"; finish; }
 grep -q '^SM_CLAUDE=.*stub/claude' "$H/.slackmod/bots/lead/launch.sh" || { no "launch.sh does not name the stand-in claude"; finish; }
+hc="$(sed -n "s/^SM_HARNESS_CONFIG=//p" "$H/.slackmod/bots/lead/launch.sh" | tr -d "'")"
+python3 -I -B -c 'import json,sys; n=json.load(open(sys.argv[1]))["session"]["inherit_env_extra"]; sys.exit(0 if "DISABLE_AUTOUPDATER" in n and "FORCE_AUTOUPDATE_PLUGINS" in n else 1)' "$hc" \
+  && ok "⓪ sub-session windows inherit DISABLE_AUTOUPDATER and FORCE_AUTOUPDATE_PLUGINS" || no "⓪ inherit_env_extra in [$hc]"
 SM start lead
 i=0; while [ ! -s "$H/claude-args.txt" ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
 wins="$(TM list-windows -t "=lead" -F '#{window_name}' | tr '\n' ' ')"
@@ -108,6 +113,27 @@ if waitfor 20 left_shell; then
   differs 'Claude Code 가 꺼져 있고 창만 남음' && ok "⑧ Claude Code gone (window left at a shell) → ★ «Claude Code 가 꺼져 있고 창만 남음» · rc 0 · nothing restarted" || no "⑧ dead rc=$RC: $OUT"
 else no "⑧ the stand-in claude did not exit"; fi
 rm -f "$H/claude-exit"
+# the window is at a shell now and a person may use it: a background job (a prompt helper) · a program of their own · claude by hand
+typed() { TM send-keys -t "=lead:main" "$1" Enter; }
+running() { ps -ww -eo args= | grep -F -- "$1" | grep -qv grep; }
+typed 'sleep 41 &'
+if waitfor 20 running 'sleep 41'; then
+  SM start lead
+  differs 'Claude Code 가 꺼져 있고 창만 남음' && ok "⑧ shell with a background job only → still «꺼져 있고 창만 남음»" || no "⑧ background job rc=$RC: $OUT"
+else no "⑧ the background job did not start"; fi
+typed 'sleep 43'
+if waitfor 20 running 'sleep 43'; then
+  SM start lead
+  [ $RC -eq 0 ] && [ "$OUT" = "$UNKNOWN" ] && ok "⑧ another program in front → «확인하지 못했습니다», never «꺼져 있고»" || no "⑧ other program rc=$RC: $OUT"
+else no "⑧ the program did not start"; fi
+TM send-keys -t "=lead:main" C-c
+typed "'$T/stub/claude' --continue"
+if waitfor 20 running 'stub/claude --continue'; then
+  SM start lead
+  if differs '이 키트로 켠 것이 아닌 Claude Code 가 돌고 있음' '지금 tmux 세션 lead 에서 돌던 것은 모두 끝납니다' && ! printf '%s' "$OUT" | grep -q '꺼져 있고' && running 'stub/claude --continue'; then
+    ok "⑧ claude started by hand in the bot window → ★ «이 키트로 켠 것이 아닌 …» (not «꺼져 있고») · says the session ends · still running"
+  else no "⑧ by hand rc=$RC: $OUT"; fi
+else no "⑧ the hand-started claude did not start"; fi
 SM stop lead
 TM has-session -t "=lead" && no "① stop: session still there" || { printf '%s' "$OUT" | grep -q '^lead: 껐습니다' && ok "① stop: session gone" || no "① stop: $OUT"; }
 

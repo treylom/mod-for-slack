@@ -745,7 +745,7 @@ def plan(cfg, root, py, node, claude, sh, pass_sha, starter_template=None):
             'session': {
                 'default_model': c['model'], 'default_effort': c['effort'],
                 'min_disk_free_gb': c['min_disk_free_gb'], 'min_free_mem_pct': c['min_free_mem_pct'],
-                'inherit_env_extra': ['DISABLE_AUTOUPDATER'],
+                'inherit_env_extra': ['DISABLE_AUTOUPDATER', 'FORCE_AUTOUPDATE_PLUGINS'],
                 # the person who talks to the bots (slack.owner_user_id) · empty or null → [] (nothing made up)
                 'owner_ids': [owner] if owner else [],
             },

@@ -1,4 +1,4 @@
-0f814ecb624cb454988fe8160d1c3597e566e11a91ac2bcdd6e32faab6e28761  ./MANIFEST.txt
+0509794f5520ff20ac7ca50e2a62ba25c4dd1103a7ea11c53157b231861db84f  ./MANIFEST.txt
 1a34436791c817283ab5f5db9eef85adfdd775fa5ff8fe2449ea53856cba1dd8  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
 9109a70b164b9abe881ca98ebde2d8a3ca4bacbcaf6d3907caa5ba8aa265133c  ./app/channel-server/BRIDGE-SOURCE.txt
@@ -187,7 +187,7 @@ a2b8bba7b47043ebf64a6a03b21e843cfc6fb6e5f8c6c440fcae6bd2ad7e407f  ./app/mods-har
 b7e5c2b13bd242acfb03b464d10e9982bc28e4d34aff5120bdea24a388bd883a  ./app/mods-harness/src/ui/lib/usage.js
 b712ac53caa2707bd296b4a7c69599e0c3fb2bce469755c8d55dbb456219c7fd  ./app/mods-harness/tools/web-board/approvals.mjs
 bfdafc4311945489343441e2229f0f6de04ab749d6188ca333d996b21c74e5d8  ./app/mods-harness/tools/web-board/handler.mjs
-e17f5dd2cec75b2d95f281c90e5ca9e397aa405a323aa4d9ca3c3e0c33d59dfd  ./app/mods-harness/tools/web-board/jobs.html
+41df6949ef46dd7647bec24ebf91f0d847efe8dba17715d0cd16ef28890c30e2  ./app/mods-harness/tools/web-board/jobs.html
 e870320c602dec4c81b416244d1b8edce02c0fb0b5f36c4c619e199411a87fe8  ./app/mods-harness/tools/web-board/jobs.mjs
 84565fb453b74f3c9a5a5d12323e56fa7e3a586c3ab49dd1619629c65a775431  ./app/mods-harness/tools/web-board/lib.mjs
 68ea0bf37a081729e1655bff3b85e4751877b37e18347386296005abde9585eb  ./app/mods-harness/tools/web-board/page.html
@@ -195,14 +195,14 @@ e870320c602dec4c81b416244d1b8edce02c0fb0b5f36c4c619e199411a87fe8  ./app/mods-har
 0452b5af46d43dc40f55da21be8772282d555a59d4535ed7d9d450128e45b23e  ./app/mods-harness/tools/web-board/setup.mjs
 1e8ee42064c0d0e1d9fa14d6f358026f6ffa172a0dad0562d0e24ab0ffe097f2  ./app/mods-harness/tools/web-board/web.example.json
 9bb7ac9744e6326207c51501afdc1e84a2686bf8041ec60af6a8377611239217  ./app/mods-harness/types/index.d.ts
-d5f3ba3551e276c6cb890870468b5cea2ea8ec7e6034f2488b767b1baec1ad17  ./bin/slackmod
+f616f7a3a09b1734d8f471d1a99305e112c704830473eb5cf104363d834337d7  ./bin/slackmod
 948ee869a0e3862680107e846e63e396bf141eaaeaf281b522fdccd18be5c273  ./config.example.json
 6fa59dff6a2bfb361decabd4e2d2ee617853197f657273db7921cc54ecace434  ./hooks/pass.sh
 092f3af8fb0b23c27193e0dcd2b8a04c0bc25bf171485b6e8e0a27dc3ddd18de  ./install.sh
 89c5de2d1e1abead8367fb9898fdd4d2d376c44c4a99f5cad0948059dd32f1a3  ./lib/record.py
 b2ae12e0fa659847eaac428cd31fc5710938118b433991def3de90c4bc9a58a9  ./lib/rooms.py
 cebb0b25809e619c06c203ee360b1ccde6b067a4961a0f4a3c25adb8d1d2a869  ./lib/route_judge.py
-f3c5e09f0ccdfe44cf3484d694328fa39c559d91d6128b571024605ddfdd0612  ./lib/slackmod_config.py
+1db2effe9fc84b991cd9aed3a75b357e829230b75408b5cb1e4b79fef2cb8461  ./lib/slackmod_config.py
 d99fd0f9d7ac29675a3aab73a262a82445718181f7e4e67b13ccf1ae562d80e6  ./slack-app-manifest.json
 d88bc68a392511f521c948d9ad5b29b8de8c115a62366b47ab3df7a2abc7f8f0  ./templates/main-contract-solo.md
 4aa4105faf418208417fe81f5094fd4857e8a9d0815c8a3f11adf3787c8605b7  ./templates/main-contract.md

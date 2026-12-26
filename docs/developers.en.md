@@ -219,7 +219,7 @@ Hand-run tests (`m3-bundle-layout` · `m3-live-wizard` · `m3-g34-live`) are lef
 
 ## Claude Code version
 
-The bundle is tested against one Claude Code version (`slackmod/app/mods-harness/.claude-code-version`). With a different version, the installer only shows a warning and the command to match it; it does not block. Bot windows run with auto-update of the Claude Code program turned off (`DISABLE_AUTOUPDATER=1`). Plugin auto-update stays on (`FORCE_AUTOUPDATE_PLUGINS=1`): plugins of marketplaces that have auto-update on are updated in bot windows too, and Anthropic's official marketplaces have it on from the start. This follows the official documentation; we have not confirmed an actual update. The bundle itself is loaded with `--plugin-dir`, so a marketplace update does not change it.
+The bundle is tested against one Claude Code version (`slackmod/app/mods-harness/.claude-code-version`). With a different version, the installer only shows a warning and the command to match it; it does not block. Bot windows run with auto-update of the Claude Code program turned off (`DISABLE_AUTOUPDATER=1`). Sub-session windows take over both values. Plugin auto-update stays on (`FORCE_AUTOUPDATE_PLUGINS=1`): plugins of marketplaces that have auto-update on are updated in bot windows too, and Anthropic's official marketplaces have it on from the start. This follows the official documentation; we have not confirmed an actual update. The bundle itself is loaded with `--plugin-dir`, so a marketplace update does not change it.
 
 ## If you already use a Telegram or Discord channel plugin
 

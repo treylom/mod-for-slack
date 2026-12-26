@@ -219,7 +219,7 @@ MUTATE=1 bash setup/tests/run-all.sh # 검사를 하나씩 꺼 보며 시험이 
 
 ## Claude Code 판
 
-묶음은 Claude Code 판 하나에 맞춰 시험합니다(`slackmod/app/mods-harness/.claude-code-version`). 다른 판이면 설치기가 경고와 맞추는 명령만 보여 주고 막지는 않습니다. 봇 창은 Claude Code 본체의 자동 업데이트를 끈 채 돌아갑니다(`DISABLE_AUTOUPDATER=1`). 플러그인 자동 업데이트는 남깁니다(`FORCE_AUTOUPDATE_PLUGINS=1`). 자동 업데이트를 켜 둔 마켓의 플러그인은 봇 창에서도 갱신되고, Anthropic 공식 마켓은 처음부터 켜져 있습니다. 공식 안내의 설명을 따른 것이고 실제 갱신은 확인하지 못했습니다. 이 묶음 자체는 `--plugin-dir` 로 싣기 때문에 마켓 갱신으로 바뀌지 않습니다.
+묶음은 Claude Code 판 하나에 맞춰 시험합니다(`slackmod/app/mods-harness/.claude-code-version`). 다른 판이면 설치기가 경고와 맞추는 명령만 보여 주고 막지는 않습니다. 봇 창은 Claude Code 본체의 자동 업데이트를 끈 채 돌아갑니다(`DISABLE_AUTOUPDATER=1`). 플러그인 자동 업데이트는 남깁니다(`FORCE_AUTOUPDATE_PLUGINS=1`). 하위 세션 창도 이 두 값을 물려받습니다. 자동 업데이트를 켜 둔 마켓의 플러그인은 봇 창에서도 갱신되고, Anthropic 공식 마켓은 처음부터 켜져 있습니다. 공식 안내의 설명을 따른 것이고 실제 갱신은 확인하지 못했습니다. 이 묶음 자체는 `--plugin-dir` 로 싣기 때문에 마켓 갱신으로 바뀌지 않습니다.
 
 ## 텔레그램·디스코드 채널 플러그인과 겹칠 때
 

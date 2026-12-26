@@ -2,11 +2,12 @@
 # m9-attach-all.sh — after a reboot (12-27): «slackmod attach all» · «slackmod start all --attach» open one terminal window per
 # running bot nobody is viewing. Fake HOME (a space in its name) · a tmux socket folder of its own (the real bots are never seen) ·
 # FAKE «open» / wt.exe / x-terminal-emulator first on PATH (no real window is ever opened).
-#   ① «start all» without --attach opens nothing · with --attach it opens the window
+#   ① «start all» without --attach opens nothing and says «slackmod attach all» (only while a bot is unviewed) · with --attach it
+#      opens the window
 #   ② macOS Terminal / iTerm2: one «open -a» per running, unviewed bot · off and already viewed bots skipped
 #   ③ the generated .command file, run with a bare environment like a new window, lands on that bot
 #   ④ WSL wt.exe · Linux x-terminal-emulator  ⑤ tmux · cmux · herdr · SSH · unknown terminal · no terminal · inside Claude Code
-#      = nothing opened, the line to type per bot  ⑥ the window tool fails = the line to type
+#      = nothing opened, the line to type per bot  ⑥ the window tool fails = the line to type  ⑦ Linux: fails at once / stays open
 #   bash setup/tests/m9-attach-all.sh        rc 0 = all PASS
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
@@ -23,7 +24,7 @@ LOG="$T/calls.log"
 printf '#!/bin/sh\n[ "$1" = --version ] && { echo "9.9.9 (stub claude)"; exit 0; }\nsleep 120\n' > "$T/stub/claude"
 for n in open wt.exe x-terminal-emulator; do
   d="$T/stub"; [ "$n" = open ] || d="$T/linux"
-  printf '#!/bin/sh\n{ printf "%s"; for a in "$@"; do printf " [%%s]" "$a"; done; echo; } >> "%s"\nexit "${FAKE_RC:-0}"\n' "$n" "$LOG" > "$d/$n"
+  printf '#!/bin/sh\n{ printf "%s"; for a in "$@"; do printf " [%%s]" "$a"; done; echo; } >> "%s"\n[ -z "${FAKE_HOLD:-}" ] || sleep 4\nexit "${FAKE_RC:-0}"\n' "$n" "$LOG" > "$d/$n"
 done
 printf '#!/bin/sh\necho Linux\n' > "$T/linux/uname"
 chmod 755 "$T/stub/"* "$T/linux/"*
@@ -50,8 +51,18 @@ has_line() { printf '%s\n' "$OUT" | grep -qF -- "$1"; }
 
 # ① start all: without --attach nothing opens · with it the window of the bot it started opens
 LPATH="$STUBPATH"; VARS=(TERM_PROGRAM=Apple_Terminal)
+HINT='보는 창이 없는 봇이 있습니다 — 창까지 열기: slackmod attach all'
 run_tty start all
-[ $RC -eq 0 ] && has_line 'lead: 켜졌습니다' && [ "$(calls)" = 0 ] && ok "① «start all» without --attach: bot started · no window opened" || no "① start all rc=$RC calls=$(calls): $OUT"
+[ $RC -eq 0 ] && has_line 'lead: 켜졌습니다' && [ "$(calls)" = 0 ] && has_line "$HINT" && ok "① «start all» without --attach: bot started · no window opened · says how to open them" || no "① start all rc=$RC calls=$(calls): $OUT"
+run_tty start lead
+[ $RC -eq 0 ] && ! has_line "$HINT" && ok "① «start lead» (one bot): no window line" || no "① one bot rc=$RC: $OUT"
+sleep 30 | "${BASE[@]}" PATH="$BASEPATH" script -q /dev/null tmux attach -t =lead > "$T/seen.txt" 2>&1 &
+seen() { TM list-clients -F '#{client_session}' | grep -qx lead; }
+unseen() { ! seen; }
+waitfor 20 seen || no "① setup: no client on «lead»"
+run_tty start all
+[ $RC -eq 0 ] && ! has_line "$HINT" && ok "① «start all» with every bot viewed: no window line" || no "① viewed rc=$RC: $OUT"
+TM detach-client -s lead; waitfor 10 unseen
 run_tty start all --attach
 F="$H/.slackmod/state/attach-lead.command"
 [ $RC -eq 0 ] && has_line 'lead: 이미 켜져 있습니다' && has_line 'lead: 새 창을 열었습니다' && [ "$(cat "$LOG")" = "open [-a] [Terminal] [$F]" ] && [ -x "$F" ] \
@@ -109,5 +120,11 @@ nothing 'inside Claude Code' run_tty 'Claude Code(봇 창) 안에서는' TERM_PR
 # ⑥ the window tool fails → the line to type
 VARS=(TERM_PROGRAM=Apple_Terminal FAKE_RC=1); run_tty attach all
 [ $RC -eq 0 ] && has_line 'lead: 새 창을 못 열었습니다' && has_line '  slackmod attach lead' && ok "⑥ «open» fails → «못 열었습니다» + the line to type · rc 0" || no "⑥ rc=$RC: $OUT"
+# ⑦ Linux: the terminal program fails at once → the line to type · one that stays open (like xterm) → opened
+LPATH="$T/linux:$STUBPATH"; VARS=(DISPLAY=:0 FAKE_RC=1); run_tty attach all
+[ $RC -eq 0 ] && has_line 'lead: 새 창을 못 열었습니다' && has_line '  slackmod attach lead' && ! has_line '새 창을 열었습니다' \
+  && ok "⑦ Linux: x-terminal-emulator fails → «못 열었습니다» + the line to type · rc 0" || no "⑦ linux fail rc=$RC: $OUT"
+VARS=(DISPLAY=:0 FAKE_HOLD=1); run_tty attach all
+[ $RC -eq 0 ] && has_line 'lead: 새 창을 열었습니다' && ! has_line '못 열었습니다' && ok "⑦ Linux: a terminal that stays open → «새 창을 열었습니다»" || no "⑦ linux hold rc=$RC: $OUT"
 TM detach-client -s watch
 finish
