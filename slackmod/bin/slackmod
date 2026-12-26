@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # slackmod — mod-for-slack 봇 켜기 · 끄기 · 상태 (install.sh 가 ~/.slackmod/bin 에 둔다)
-#   slackmod start <봇|all> [--force] [--backend auto|tmux|herdr]
+#   slackmod start <봇|all> [--force] [--backend auto|tmux|herdr] [--attach]
 #                                       봇 켜기 (tmux 세션 = 봇 이름 · 창 bridge = Slack 다리 · 창 main = 봇)
 #                                       herdr = 작업공간 하나(이름 = 봇) · 탭 bridge · 탭 main · 하위 세션 = 같은 작업공간의 탭
 #                                       auto(기본) = herdr 칸 안(HERDR_ENV=1 · TMUX 없음)이면 herdr · 그 밖 tmux
+#                                       이미 켜진 봇이 지금 설정과 다르면(Slack 연결 · 모델 · 생각 깊이 · 권한 확인 · 꺼진 Claude Code) 알림 — 끄거나 다시 켜지 않음
+#                                       --attach = 켠 뒤 «attach all» 처럼 봇마다 창을 염
 #   slackmod stop <봇|all>              봇 끄기 (그 봇의 하위 세션 창도 같이 닫힘 · herdr 작업공간도)
 #   slackmod status                     봇마다 켜짐 · 다리 · 토큰 · 하위 창 수
 #   slackmod set-token <봇>             Slack 토큰 2개 입력(화면에 안 보임 · 0600 파일에만)
@@ -11,6 +13,8 @@
 #   slackmod set-judge-key <봇>         하위 라우터의 동봉 판정기 키 입력(화면에 안 보임 · 봇 slack 폴더의 route-judge.key 0600 파일에만 · 봇 환경엔 안 들어감)
 #   slackmod check-windows              WSL 에서 Windows 쪽 Slack 다리가 켜져 있는지 확인(같은 앱 두 곳 = 메시지 갈림)
 #   slackmod attach <봇>                그 봇 화면으로 들어가기 (나오기 = Ctrl+b 뗀 뒤 d)
+#   slackmod attach all                 켜져 있고 보는 창이 없는 봇마다 새 터미널 창 열기(맥 터미널 · iTerm2 · Windows Terminal · 리눅스 터미널)
+#                                       tmux · cmux · herdr · SSH 안, 그 밖의 터미널 = 창을 열지 않고 칠 줄만 보여 줌
 #   slackmod open <봇> [--force]        봇 이름 명령: 켜져 있으면 그 봇 세션만 끄고 → 새 대화로 켜고 → 들어가기
 #                                       (봇 창 안 · 터미널 아님 = 아무것도 안 함 · 켠 직후 30초쯤 온 Slack 글은 다시 보내 주세요)
 #   slackmod undo [--yes]               방금 설치 하나 되돌리기 (--yes 없이 = 할 일만 보여 줌 · 설치 뒤 손으로 고친 파일이 있으면 멈춤
@@ -141,12 +145,12 @@ start_herdr() { # start_one 의 점검(토큰 · 앱 · Windows 쪽 다리)을 �
   }
   have_herdr || RC=10 die "$bot: herdr 가 없습니다(--backend herdr) — herdr 를 깔거나 tmux 로 켜세요: slackmod start $bot --backend tmux"
   if command -v tmux >/dev/null 2>&1 && tmux has-session -t "=$bot" 2>/dev/null; then
-    echo "$bot: 이미 tmux 에서 켜져 있습니다 · 보기: tmux attach -t $bot (같은 봇 두 곳 = Slack 메시지 갈림)"
+    already_on "$bot" full tmux "$bot: 이미 tmux 에서 켜져 있습니다" " · 보기: tmux attach -t $bot (같은 봇 두 곳 = Slack 메시지 갈림)"
     return 0
   fi
   ws="$(herdr_ws "$bot")" || RC=10 die "$bot: herdr 서버가 답하지 않습니다 — herdr 를 먼저 켜고 그 안에서 다시: slackmod start $bot --backend herdr"
   if [ -n "$ws" ]; then
-    echo "$bot: 이미 켜져 있습니다 · herdr 작업공간 $bot ($ws)"
+    already_on "$bot" full herdr "$bot: 이미 켜져 있습니다" " · herdr 작업공간 $bot ($ws)"
     return 0
   fi
   [ -d "$SM_WORK_DIR" ] || RC=8 die "$bot: 작업 폴더가 없습니다: $SM_WORK_DIR"
@@ -261,7 +265,7 @@ solo_line() { # the one line shown when a bot starts without Slack
 start_solo() { # Slack left for later and no token: the bot window only (tmux · no bridge, no Slack channel, no Slack MCP)
   local bot="$1"
   command -v tmux >/dev/null 2>&1 || RC=10 die "$bot: tmux 가 없습니다 — 맥: brew install tmux · 우분투·WSL: sudo apt-get install -y tmux"
-  if tmux has-session -t "=$bot" 2>/dev/null; then echo "$bot: 이미 켜져 있습니다 · 보기: tmux attach -t $bot"; return 0; fi
+  if tmux has-session -t "=$bot" 2>/dev/null; then already_on "$bot" solo tmux "$bot: 이미 켜져 있습니다" " · 보기: tmux attach -t $bot"; return 0; fi
   [ -d "$SM_WORK_DIR" ] || RC=8 die "$bot: 작업 폴더가 없습니다: $SM_WORK_DIR"
   tmux new-session -d -s "$bot" -n main -c "$SM_WORK_DIR" "$(sq "$SELF") _run-main $(sq "$bot") solo" || RC=9 die "$bot: tmux 세션을 못 만듦"
   solo_line "$bot"
@@ -292,11 +296,11 @@ start_one() {
   # 같은 봇이 herdr 에서 이미 돌면 tmux 로 또 켜지 않는다 — 다리 두 개 = Slack 메시지 갈림(검증 10-25 #1)
   local hw
   if hw="$(herdr_up "$bot")"; then
-    echo "$bot: 이미 herdr 에서 켜져 있습니다 · 작업공간 $bot ($hw) — 같은 봇 두 곳 = Slack 메시지 갈림 · 끄기: slackmod stop $bot"
+    already_on "$bot" full herdr "$bot: 이미 herdr 에서 켜져 있습니다" " · 작업공간 $bot ($hw) — 같은 봇 두 곳 = Slack 메시지 갈림 · 끄기: slackmod stop $bot"
     return 0
   fi
   if tmux has-session -t "=$bot" 2>/dev/null; then
-    echo "$bot: 이미 켜져 있습니다 · 보기: tmux attach -t $bot"
+    already_on "$bot" full tmux "$bot: 이미 켜져 있습니다" " · 보기: tmux attach -t $bot"
     return 0
   fi
   [ -d "$SM_WORK_DIR" ] || RC=8 die "$bot: 작업 폴더가 없습니다: $SM_WORK_DIR"
@@ -380,7 +384,7 @@ print_main() { # the launch line, without starting anything (the built-in env va
   local sid; sid=00000000-0000-4000-8000-000000000000
   main_args "$sid"
   printf 'cd %q\n' "$SM_WORK_DIR"
-  printf 'env MODS_HARNESS_BOT=%q MODS_HARNESS_SESSION_ID=%q MODS_HARNESS_CONFIG=%q DISABLE_AUTOUPDATER=1' "$SM_BOT" "$sid" "$SM_HARNESS_CONFIG"
+  printf 'env MODS_HARNESS_BOT=%q MODS_HARNESS_SESSION_ID=%q MODS_HARNESS_CONFIG=%q DISABLE_AUTOUPDATER=1 FORCE_AUTOUPDATE_PLUGINS=1' "$SM_BOT" "$sid" "$SM_HARNESS_CONFIG"
   printf ' \\\n  %q' "$SM_CLAUDE"
   printf ' %q' "${args[@]}"; printf '\n'
   # config bots[].extra_env (also the secret-looking ones): variable NAMES only — a screen never shows their values
@@ -408,12 +412,87 @@ main_args() { # main_args <session uuid> [solo] → args array (solo = no Slack:
   return 0
 }
 
+# ── «already on» (12-27): a bot that is up may be up with an older shape (Slack added later · model changed · Claude Code gone).
+# start reads ps and compares with what it would launch now (main_args). It never stops or restarts anything and ends rc 0.
+# What cannot be read = «not checked», never a difference. Not seen from ps: a model changed inside the session (/model) ·
+# plugin files that changed since the start.
+running_diff() { # running_diff <bot> <full|solo> <tmux|herdr> (after load) → rc 0 same · 3 differs (reasons on stdout) · other = cannot tell
+  local bot="$1" panes="" args wins
+  if [ "$3" = tmux ]; then
+    wins="$(tmux list-windows -t "=$bot" -F '#{window_name}' 2>/dev/null)" || return 2
+    if ! printf '%s\n' "$wins" | grep -qx main; then echo "봇 창(main)이 없음"; return 3; fi
+    panes="$(tmux list-panes -t "=$bot:main" -F '#{pane_pid}' 2>/dev/null)"
+    [ -n "$panes" ] || return 2
+  fi
+  main_args 0 "$2"
+  # panes = the main window's processes (tmux) · empty (herdr) = find this install's launcher for the bot
+  ps -ww -eo pid=,ppid=,args= 2>/dev/null | "$PY" -I -c 'import re, sys
+bot, me, panes, exp = sys.argv[1], sys.argv[2], sys.argv[3].split(), " " + " ".join(sys.argv[4:]) + " "
+procs, kids = {}, {}
+for line in sys.stdin.buffer.read().decode("utf-8", "replace").splitlines():
+    f = line.split(None, 2)
+    if len(f) == 3 and f[0].isdigit() and f[1].isdigit():
+        procs[int(f[0])] = " " + f[2] + " "
+        kids.setdefault(int(f[1]), []).append(int(f[0]))
+mark = " _run-main %s " % bot
+todo = [int(p) for p in panes if int(p) in procs] if panes else [p for p, a in procs.items() if " " + me + mark in a]
+if not todo:
+    sys.exit(2)
+run, launcher = None, False
+while todo and run is None:
+    p = todo.pop(0)
+    a = procs[p]
+    if " --session-id " in a and " --append-system-prompt-file " in a:
+        run = a
+    launcher = launcher or mark in a
+    todo += kids.get(p, [])
+if run is None:
+    if launcher:
+        sys.exit(2)   # the launcher is still there: Claude Code runs under it, its arguments just cannot be read
+    print("Claude Code 가 꺼져 있고 창만 남음")   # the launcher became a plain shell
+    sys.exit(3)
+why = []
+want, has = " server:slack-channel " in exp, " server:slack-channel " in run
+if want and not has:
+    why.append("Slack 연결 없이 켜져 있음")
+elif has and not want:
+    why.append("Slack 연결을 켠 채임(지금 설정은 Slack 없이)")
+elif want and not any(" _run-bridge %s " % bot in a for a in procs.values()):
+    why.append("Slack 다리가 꺼져 있음")
+def val(a, flag):
+    m = re.findall(r" %s (\S+)" % flag, a)
+    return m[-1] if m else ""
+for flag, word in (("--model", "모델"), ("--effort", "생각 깊이")):
+    x, y = val(exp, flag), val(run, flag)
+    if x != y:
+        why.append("%s(설정 %s · 지금 %s)" % (word, x or "계정 기본", y or "계정 기본"))
+skip = " --dangerously-skip-permissions "
+if (skip in exp) != (skip in run):
+    why.append("권한 확인 건너뛰기(설정 %s · 지금 %s)" % (("켬", "끔") if skip in exp else ("끔", "켬")))
+print(", ".join(why))
+sys.exit(3 if why else 0)' "$bot" "$SELF" "$panes" "${args[@]}"
+}
+already_on() { # already_on <bot> <full|solo> <tmux|herdr> <head> <tail> → «head tail», or head + what differs · always rc 0
+  local why rc
+  why="$(running_diff "$1" "$2" "$3" 2>/dev/null)"; rc=$?   # anything unreadable ends here as «not checked»
+  case $rc in
+    0) echo "$4$5" ;;
+    3) echo "$4 · ★ 지금 설정과 다릅니다: $why"
+       if [ "$3" = herdr ]; then echo "  새로 켜기(새 대화로 시작): slackmod stop $1 뒤 slackmod start $1 --backend herdr"
+       else echo "  새로 켜기(새 대화로 시작): 새 터미널 창에서 $1 를 치세요"; fi   # the bot-name alias = «slackmod open <bot>»
+       echo "  ${5# · }" ;;
+    *) echo "$4$5 (켤 때의 설정은 확인하지 못했습니다)" ;;
+  esac
+}
+
 run_main() {
   load "$1"
   local sid args
   sid="$(new_uuid | tr '[:upper:]' '[:lower:]')"
   export MODS_HARNESS_BOT="$SM_BOT" MODS_HARNESS_SESSION_ID="$sid" MODS_HARNESS_CONFIG="$SM_HARNESS_CONFIG"
-  export DISABLE_AUTOUPDATER=1
+  # DISABLE_AUTOUPDATER keeps the Claude Code program on the version this kit was tested with. Alone it would also stop plugin
+  # auto-update for every marketplace and hide its menu — FORCE_AUTOUPDATE_PLUGINS keeps the marketplaces that are turned on updating
+  export DISABLE_AUTOUPDATER=1 FORCE_AUTOUPDATE_PLUGINS=1
   # sec r5 (Linux umask 0002 · 10-26): files the bot's plugins create without a mode (registry · live · state) stay owner-only —
   # the hooks lane refuses a group-writable one, and a stock Ubuntu shell starts at 0002 (macOS 022 hid it)
   umask 077
@@ -583,6 +662,61 @@ set_effort() {
   return 0
 }
 
+# ── windows after a reboot (12-27): every bot has its tmux session but nothing is looking at it. «attach all» (or «start …
+# --attach») opens one terminal window per running bot that nobody views. Only from a person's terminal. No macOS Automation
+# permission: a small .command file handed to «open -a». Anywhere else: the line to type, per bot — nothing is opened.
+window_tool() { # sets WT = terminal|iterm|wt|xterm, or WT= and WHY (why no window is opened) — not in $(…): it tests the tty
+  WT=""; WHY=""
+  if [ -n "${CLAUDECODE:-}${MODS_HARNESS_SESSION_ID:-}" ]; then WHY="Claude Code(봇 창) 안에서는 새 창을 열지 않습니다"
+  elif ! { [ -t 0 ] && [ -t 1 ]; }; then WHY="사람 터미널이 아니라서 새 창을 열지 않습니다"
+  elif [ -n "${TMUX:-}" ]; then WHY="tmux 안에서는 새 창을 열지 않습니다(Ctrl+b 를 눌렀다 뗀 뒤 s 로 봇을 골라도 됩니다)"
+  elif [ -n "${CMUX_WORKSPACE_ID:-}${CMUX_SURFACE_ID:-}" ]; then WHY="cmux 에서는 새 창을 열지 않습니다"
+  elif [ "${HERDR_ENV:-}" = 1 ]; then WHY="herdr 안에서는 새 창을 열지 않습니다"
+  elif [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then WHY="원격(SSH) 접속에서는 새 창을 열지 않습니다"
+  else
+    case "$(uname -s 2>/dev/null)" in
+      Darwin) case "${TERM_PROGRAM:-}" in Apple_Terminal) WT=terminal ;; iTerm.app) WT=iterm ;; esac ;;
+      Linux)
+        if { [ -n "${WSL_DISTRO_NAME:-}" ] || is_wsl; } && command -v wt.exe >/dev/null 2>&1; then WT=wt
+        elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v x-terminal-emulator >/dev/null 2>&1; then WT=xterm; fi ;;
+    esac
+    [ -n "$WT" ] || WHY="이 터미널에서는 새 창을 대신 열지 못합니다"
+  fi
+}
+open_window() { # open_window <bot> (after window_tool) → rc 0 = the window tool took it
+  local bot="$1" f="$ROOT/state/attach-$1.command" v
+  mkdir -p "$ROOT/state" || return 1
+  { printf '#!/bin/bash\n# made by «slackmod attach all» — opens the window of bot %s · safe to delete\n' "$bot"
+    for v in PATH TMUX_TMPDIR LANG LC_ALL LC_CTYPE; do [ -z "${!v:-}" ] || printf 'export %s=%s\n' "$v" "$(sq "${!v}")"; done
+    printf 'export SLACKMOD_ROOT=%s\nexec %s attach %s\n' "$(sq "$ROOT")" "$(sq "$SELF")" "$(sq "$bot")"
+  } > "$f" && chmod 700 "$f" || return 1
+  case "$WT" in
+    terminal) open -a Terminal "$f" ;;
+    iterm) open -a iTerm "$f" ;;
+    wt) wt.exe -w new new-tab --title "$bot" wsl.exe -d "${WSL_DISTRO_NAME:-Ubuntu}" -- bash "$f" ;;
+    xterm) nohup x-terminal-emulator -e bash "$f" >/dev/null 2>&1 & ;;   # nohup: it must outlive the terminal that asked
+  esac
+}
+attach_all() { # attach_all <bot>… → one window per running bot nobody is viewing · always rc 0
+  local b viewed todo=""
+  viewed="$(tmux list-clients -F '#{client_session}' 2>/dev/null)"
+  for b in "$@"; do
+    if ! tmux has-session -t "=$b" 2>/dev/null; then
+      if herdr_up "$b" >/dev/null; then echo "$b: herdr 에서 켜져 있습니다 — herdr 작업공간 목록에서 고르세요"; else echo "$b: 꺼져 있어 건너뜁니다"; fi
+    elif printf '%s\n' "$viewed" | grep -qx -- "$b"; then echo "$b: 이미 보고 있는 창이 있어 건너뜁니다"
+    else todo="$todo $b"; fi
+  done
+  [ -n "$todo" ] || return 0
+  window_tool
+  [ -n "$WT" ] || echo "$WHY — 봇마다 새 터미널 창(탭)에서 아래 한 줄을 치세요:"
+  for b in $todo; do
+    if [ -z "$WT" ]; then echo "  slackmod attach $b"
+    elif open_window "$b"; then echo "$b: 새 창을 열었습니다"
+    else echo "$b: 새 창을 못 열었습니다 — 새 터미널 창에서 아래 한 줄을 치세요:"; echo "  slackmod attach $b"; fi
+  done
+  return 0
+}
+
 # ── 웹 현황판 (11-03): 서버 = 설치된 app/mods-harness/tools/web-board/server.mjs · 설정·열쇠·명부 = ~/.slackmod/web-board/
 # (rooms.py board-config 가 만듦 · 열쇠는 처음 한 번 · 0600) · 창 = tmux 세션 «slackmod-board»(없으면 백그라운드) ·
 # 서버 끝 코드 75(플러그인 판 바뀜) = 다시 켬 · 그 밖(거절 2 · 죽음) = 멈춤 — 까닭은 web-board/server.log
@@ -636,10 +770,11 @@ cmd="${1:-}"; shift || true
 [ -n "$PY" ] || die "python3 가 없습니다"
 case "$cmd" in
   start)
-    force=0; tgt=""; want=auto
+    force=0; tgt=""; want=auto; attach=0
     while [ $# -gt 0 ]; do
       case "$1" in
         --force) force=1 ;;
+        --attach) attach=1 ;;
         --backend) want="${2:-}"; shift ;;
         --backend=*) want="${1#--backend=}" ;;
         *) tgt="$1" ;;
@@ -650,6 +785,7 @@ case "$cmd" in
     backend="$(pick_backend "$want")"
     rc=0
     for b in $(targets "$tgt"); do ( start_one "$b" "$force" "$backend" ) || rc=$?; done
+    if [ "$attach" = 1 ] && [ -n "$tgt" ]; then attach_all $(targets "$tgt"); fi
     exit $rc ;;
   stop)
     for b in $(targets "${1:-}"); do
@@ -666,7 +802,8 @@ case "$cmd" in
   set-judge-key) [ -n "${1:-}" ] || die "봇 이름을 주세요"; set_judge_key "$1" ;;
   check-windows) check_windows ;;
   attach)
-    [ -n "${1:-}" ] || die "봇 이름을 주세요"
+    [ -n "${1:-}" ] || die "봇 이름(또는 all)을 주세요"
+    if [ "$1" = all ]; then list="$(bots)" || exit 1; attach_all $list; exit 0; fi
     if ! tmux has-session -t "=$1" 2>/dev/null && have_herdr && [ -n "$(herdr_ws "$1" 2>/dev/null)" ]; then
       echo "$1: herdr 에서 켜져 있습니다 — herdr 를 열고 작업공간 목록에서 이 봇($1)을 고르세요 (명령: $HB)"; exit 0
     fi

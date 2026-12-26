@@ -1,5 +1,5 @@
-37da884b21678670390b1854b08e52b27df7a11a482d19903ca4c40bcfa8b0b1  ./MANIFEST.txt
-8ccc0a5cee572f8c27c7a916b73bb6f9406da68bf23a5bf2eb346368e37a593a  ./README.md
+0f814ecb624cb454988fe8160d1c3597e566e11a91ac2bcdd6e32faab6e28761  ./MANIFEST.txt
+1a34436791c817283ab5f5db9eef85adfdd775fa5ff8fe2449ea53856cba1dd8  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
 9109a70b164b9abe881ca98ebde2d8a3ca4bacbcaf6d3907caa5ba8aa265133c  ./app/channel-server/BRIDGE-SOURCE.txt
 ddc903a46fb6a20493fe8b50111ccbb8f16da56a0895f94ed9d21c207af7d64d  ./app/channel-server/LICENSE
@@ -47,7 +47,7 @@ ac5c00ac15409c8c8b831f0ca0e3bad2a54b95f76e0c87e3208e4d43373fb239  ./app/mods-har
 6b0314a57f8c84971209a0cad132252e30cb98a3501fa8248d45d787dd111ea0  ./app/mods-harness/hooks/hooks.json
 609daae64758ff8ee48ea211dba956dfdb69d4259c63830bd6900dc9f4ce95f0  ./app/mods-harness/hooks/register.js
 0ef7efdff6416dddfce15fc44432006658bd27009100a561eec061bae3b69c9d  ./app/mods-harness/install.sh
-e87a0afda3b8466d63fbbd3b86e45fd726412027164256092522a2fa76853367  ./app/mods-harness/public/allowed-public-names.txt
+b61e01d39b2dd2807b4bb3bea24883f2a7aae2ee259add7cbbeb2dc5a5425f0c  ./app/mods-harness/public/allowed-public-names.txt
 e1f531e637c049df8ad7ef8f41b56239a405dba559792cf2cc1257673cf09921  ./app/mods-harness/public/check-public-meta.sh
 ee825639e9ace3f34b7f27eed31677449e092cb82c5fd818866465f6d6047f0b  ./app/mods-harness/public/km-changelog.py
 7de3bcb16caba20eac953f52b22a2e330a250f88f47e15e5989c676e4c02bf02  ./app/mods-harness/public/make-public.sh
@@ -69,7 +69,7 @@ d605db566116550c7a1f7d0499186a3583dd48d6dc31c5a7f4006cf20c12e148  ./app/mods-har
 e567a58395e8a47c43e37ca8a7240e6bf8512dda56fdce5d2da700a02a69c07b  ./app/mods-harness/public/root/docs/img/slack-app/13-delete-app.png
 16f4f373da0e1186dc67e7cfaaff536c614c3eb98e4b900a306e6451560a5fe1  ./app/mods-harness/public/root/docs/img/slack-app/14-delete-confirm.png
 548fe3a14891cea6d95284a02a024e8a24a94e095f3fc0e4fe46b743bbcdb7b8  ./app/mods-harness/setup/.claude-plugin/plugin.json
-11ede5cc64622327463189137adf2d7c661572054c31cf5cbd22f4b4aa22f348  ./app/mods-harness/setup/catalog/recommend.tsv
+f8fc4ee71521e32b1da374aa99d9553b8b8757ae2b29ed6fc08304ba4ff18c76  ./app/mods-harness/setup/catalog/recommend.tsv
 26c517e22bddf20773d7263fda442beaa966c88b3251513c1dcf77821ab96476  ./app/mods-harness/setup/lib/detect.sh
 18a6542d93b7a69dca862e5908395226ed1d1c19be51264d03c9a1c49fa6cfdf  ./app/mods-harness/setup/lib/detect_import.py
 cb727dc4740d8387c9be73e72ffb5018b8c0a59be6a03c7b54157060783f0580  ./app/mods-harness/setup/lib/doctor.sh
@@ -195,7 +195,7 @@ e870320c602dec4c81b416244d1b8edce02c0fb0b5f36c4c619e199411a87fe8  ./app/mods-har
 0452b5af46d43dc40f55da21be8772282d555a59d4535ed7d9d450128e45b23e  ./app/mods-harness/tools/web-board/setup.mjs
 1e8ee42064c0d0e1d9fa14d6f358026f6ffa172a0dad0562d0e24ab0ffe097f2  ./app/mods-harness/tools/web-board/web.example.json
 9bb7ac9744e6326207c51501afdc1e84a2686bf8041ec60af6a8377611239217  ./app/mods-harness/types/index.d.ts
-0c5d9c89afbefc7bfab5fb06c4c0df5f5bf74fc3eb941eb9a463f0dfb20bc323  ./bin/slackmod
+d5f3ba3551e276c6cb890870468b5cea2ea8ec7e6034f2488b767b1baec1ad17  ./bin/slackmod
 948ee869a0e3862680107e846e63e396bf141eaaeaf281b522fdccd18be5c273  ./config.example.json
 6fa59dff6a2bfb361decabd4e2d2ee617853197f657273db7921cc54ecace434  ./hooks/pass.sh
 092f3af8fb0b23c27193e0dcd2b8a04c0bc25bf171485b6e8e0a27dc3ddd18de  ./install.sh
@@ -206,7 +206,7 @@ f3c5e09f0ccdfe44cf3484d694328fa39c559d91d6128b571024605ddfdd0612  ./lib/slackmod
 d99fd0f9d7ac29675a3aab73a262a82445718181f7e4e67b13ccf1ae562d80e6  ./slack-app-manifest.json
 d88bc68a392511f521c948d9ad5b29b8de8c115a62366b47ab3df7a2abc7f8f0  ./templates/main-contract-solo.md
 4aa4105faf418208417fe81f5094fd4857e8a9d0815c8a3f11adf3787c8605b7  ./templates/main-contract.md
-9256cfb4daeaf7e2a726ae29cca55c4290990c1e0044df1f5c5416bf0b4c3134  ./templates/skills/slackmod-help/SKILL.md
+849698168764f25ffad27dc9be4e013996ea302cb92a188e833026fe00b6e70e  ./templates/skills/slackmod-help/SKILL.md
 ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356  ./templates/starter-wiki/.obsidian/app.json
 e38429ca5069bdeb35cdcbb797de6175e44da20b4b7a46741e7be505d0625720  ./templates/starter-wiki/00-시작/시작.md
 8a3ef9e9790b36c9356fd3f0b3cfa367036ee1735e1ae8c45a3f51ab075f0f06  ./templates/starter-wiki/README.md

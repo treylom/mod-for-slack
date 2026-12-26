@@ -15,3 +15,6 @@ https://github.com/owner/prompt-engineering-skills
 owner/knowledge-manager
 owner/prompt-engineering-skills
 https://github.com/owner/mod-for-slack
+https://github.com/owner/owner-plugins
+owner/owner-plugins
+owner-plugins

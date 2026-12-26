@@ -113,11 +113,20 @@ The two tokens (`xoxb-` · `xapp-`) are like passwords. Do not paste them into c
 
 ## After restarting the computer
 
-The bots do not start by themselves (no auto-start is installed). If you restarted the computer or the multi-window tool (tmux etc.) was closed, run `slackmod start all` once in the terminal. The bot windows and the Slack bridges come back. Check with `slackmod status` («켜짐» = on, for each bot).
+The bots do not start by themselves (no auto-start is installed). If you restarted the computer or the multi-window tool (tmux etc.) was closed, run `slackmod start all --attach` once in the terminal. The bot windows and the Slack bridges come back, and one new terminal window opens for each bot nobody is looking at. Check with `slackmod status` («켜짐» = on, for each bot).
+
+- To reopen only the windows, run `slackmod attach all`. Bots that are off and bots you are already looking at are skipped.
+- New windows open only from macOS Terminal · iTerm2 · Windows Terminal (WSL) · x-terminal-emulator on Linux. Inside tmux, cmux or herdr, over SSH, in any other terminal, or when no person typed the command (a script, inside Claude Code), nothing opens and you get the line to type for each bot (`slackmod attach <bot>`). We have confirmed a real new window only with the macOS Terminal app.
+- Running `slackmod start` on a bot that is already up prints «이미 켜져 있습니다» (already on). If the running bot differs from the current settings (started without Slack · model · thinking depth · permission check · a window where Claude Code has quit · a stopped Slack bridge), it adds «★ 지금 설정과 다릅니다» (differs from the current settings) and how to start it again. It never stops or restarts a bot by itself.
+- This compares start-up settings only. A model changed with `/model` inside the bot window is not seen. If the settings cannot be read, it says «켤 때의 설정은 확인하지 못했습니다» (could not check the start-up settings).
 
 - To restart just one bot, type the bot's name (e.g. `lead`) in the terminal. If it is running, only that bot is stopped, started again as a new conversation, and you are taken into that bot's screen. Slack messages that arrive in the first 30 seconds or so after the start can be missed, so please send them again.
 - Sub-sessions that were running at the time end too. A new message in that thread goes to the bot's main window.
 - Schedules set inside a bot session (repeating jobs inside the session etc.) disappear with the session. Set them again.
+
+## Plugin auto-update (recommended)
+
+If you added the companion plugins, we recommend turning auto-update on. How to add them and turn it on is in [«Public repositories that go well with it» in the README](../README.en.md#public-repositories-that-go-well-with-it). Bot windows keep the Claude Code program on its fixed version and update the plugins of marketplaces that have auto-update on. mod-for-slack itself is not updated this way: get the new version and run `bash install.sh` again.
 
 ## Turn on the web board (optional)
 
@@ -132,6 +141,7 @@ The web board shows what the bots are doing and how far each project has come, o
 
 ## When something goes wrong
 
+- **You see «★ 지금 설정과 다릅니다» (differs from the current settings)** → open a new terminal window and type the bot's name (e.g. `lead`). Only that bot is stopped and started as a new conversation. For a bot started in herdr, run the two commands the message shows.
 - **`slackmod status` shows the token as `missing`** → put in the two tokens with `slackmod set-token <bot>`.
 - **The bridge shows «없음» (none)** → go in with `slackmod attach <bot>`, press `Ctrl+b`, release, then `0`, and read the last line of the bridge window. Check the tokens · the channel ID · whether the app was invited to the channel.
 - **The bot is on but does not answer** → the bot window may be waiting on a confirmation screen from «First check» above. Also check how you signed in («Claude Code sign-in» in «Before you start» above).

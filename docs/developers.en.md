@@ -137,6 +137,8 @@ Inside herdr it opens one herdr workspace with two tabs instead of a session (`-
 
 Files the installer writes for each bot (`~/.slackmod/bots/<bot>/`): `harness.json` (plugin config) · `mcp.json` · `launch.sh` (start-up values · owner-only) · `slack/.env` (tokens · only written by `slackmod set-token`).
 
+Running `slackmod start` on a bot that is already up reads the arguments of the Claude Code process under the `main` window with `ps` and compares them with what would be started now (model · thinking depth · Slack channel server · skipped permissions · bridge process). A difference is only reported, and the exit code is 0. Arguments that cannot be read are reported as not checked.
+
 ## Config
 
 One config file = `~/.slackmod/config.json` (example: `slackmod/config.example.json`). After editing it, run `bash install.sh` again and each bot's files are written again.
@@ -217,7 +219,7 @@ Hand-run tests (`m3-bundle-layout` · `m3-live-wizard` · `m3-g34-live`) are lef
 
 ## Claude Code version
 
-The bundle is tested against one Claude Code version (`slackmod/app/mods-harness/.claude-code-version`). With a different version, the installer only shows a warning and the command to match it; it does not block. Bot windows run with auto-update turned off.
+The bundle is tested against one Claude Code version (`slackmod/app/mods-harness/.claude-code-version`). With a different version, the installer only shows a warning and the command to match it; it does not block. Bot windows run with auto-update of the Claude Code program turned off (`DISABLE_AUTOUPDATER=1`). Plugin auto-update stays on (`FORCE_AUTOUPDATE_PLUGINS=1`): plugins of marketplaces that have auto-update on are updated in bot windows too, and Anthropic's official marketplaces have it on from the start. This follows the official documentation; we have not confirmed an actual update. The bundle itself is loaded with `--plugin-dir`, so a marketplace update does not change it.
 
 ## If you already use a Telegram or Discord channel plugin
 

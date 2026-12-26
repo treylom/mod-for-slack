@@ -5,6 +5,9 @@
 #   ① start: rc 0 · the «Slack 없이» line naming 강의 4부 «4-9» · tmux session lead with ONE window «main» (no bridge) · claude got no
 #      --mcp-config and no server:slack-channel · status «켜짐(Slack 없이)» · start again = «이미 켜져 있습니다» · stop → gone
 #   ② negative pair: Slack chosen (slack.enabled true) and no token → rc 5 «Slack 토큰이 아직 없습니다 → slackmod set-token» · no session
+#   ⑧ «start» on a bot that is already up (12-27): same shape = the old line only · model / effort / permission changed · Slack token
+#      added later · ps empty or arguments hidden = «확인하지 못했습니다», no ★ · Claude Code gone (window left at a shell) —
+#      always rc 0, the process in the window is never touched  ⑨ Slack bot: up and quiet · bridge gone · main window gone
 #   bash setup/tests/m6-solo-start.sh        rc 0 = all PASS
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib.sh"
@@ -20,7 +23,7 @@ cat > "$T/stub/claude" <<'SH'
 #!/bin/sh
 [ "$1" = --version ] && { echo "9.9.9 (stub claude)"; exit 0; }
 printf '%s\n' "$@" > "$HOME/claude-args.txt"
-sleep 120
+i=0; while [ ! -e "$HOME/claude-exit" ] && [ $i -lt 240 ]; do sleep 0.5; i=$((i + 1)); done   # up to 120 s · the file = quit now
 SH
 chmod 755 "$T/stub/claude"
 
@@ -63,6 +66,48 @@ SM status
 printf '%s' "$OUT" | grep -q '^lead *켜짐(Slack 없이)' && ok "① status: «켜짐(Slack 없이)»" || no "① status: $OUT"
 SM start lead
 [ $RC -eq 0 ] && printf '%s' "$OUT" | grep -q '이미 켜져 있습니다' && ok "① start again: «이미 켜져 있습니다» (rc 0 · no second session)" || no "① again rc=$RC: $OUT"
+
+# ⑧ already on, but with another shape
+SAME='lead: 이미 켜져 있습니다 · 보기: tmux attach -t lead'
+UNKNOWN="$SAME (켤 때의 설정은 확인하지 못했습니다)"
+pane() { TM list-panes -t "=lead:main" -F '#{pane_pid}'; }
+differs() { # differs <words…> → rc 0 · «★ 지금 설정과 다릅니다:» with every word · the next step · the same process still in the window
+  local w; [ $RC -eq 0 ] || return 1
+  printf '%s' "$OUT" | grep -q '^lead: 이미 켜져 있습니다 · ★ 지금 설정과 다릅니다: ' || return 1
+  for w in "$@"; do printf '%s' "$OUT" | grep -qF -- "$w" || return 1; done
+  printf '%s' "$OUT" | grep -qF '새로 켜기(새 대화로 시작): 새 터미널 창에서 lead 를 치세요' && [ "$(pane)" = "$PANE0" ]
+}
+PANE0="$(pane)"
+[ "$OUT" = "$SAME" ] && ok "⑧ same shape: the one line as before — no ★, no «확인하지 못했습니다»" || no "⑧ same: $OUT"
+L="$H/.slackmod/bots/lead/launch.sh"; EF="$H/.slackmod/bots/lead/slack/.env"; cp "$L" "$T/launch.keep"; cp "$EF" "$T/env.keep"
+{ sed -e "s/^SM_MODEL=.*/SM_MODEL='test-model-9'/" -e "s/^SM_PERMISSION=.*/SM_PERMISSION='ask'/" "$T/launch.keep"; echo "SM_EFFORT='high'"; } > "$L"
+SM start lead
+if differs '모델(설정 test-model-9 · 지금 ' '생각 깊이(설정 high · 지금 계정 기본)' '권한 확인 건너뛰기(설정 끔 · 지금 켬)' && ! printf '%s' "$OUT" | grep -q 'Slack 연결'; then
+  ok "⑧ model · effort · permission changed in launch.sh → ★ with each, next step, rc 0, same process (solo stays solo: no Slack word)"
+else no "⑧ changed rc=$RC: $OUT"; fi
+REALPS="$(command -v ps)"; mkdir -p "$T/ps-none" "$T/ps-hidden"
+printf '#!/bin/sh\nexit 0\n' > "$T/ps-none/ps"
+printf '#!/bin/sh\n%s "$@" | sed "s/ --session-id .*//"\n' "$REALPS" > "$T/ps-hidden/ps"
+chmod 755 "$T/ps-none/ps" "$T/ps-hidden/ps"
+for k in ps-none ps-hidden; do   # the settings differ (above) but cannot be read → say so, never a difference
+  OUT="$(env -u CLAUDECODE -u MODS_HARNESS_SESSION_ID HOME="$H" TMUX_TMPDIR="$T/ts" SHELL=/bin/zsh PATH="$T/$k:$T/stub:$PATH" "$BASHX" "$H/.slackmod/bin/slackmod" start lead 2>&1)"; RC=$?
+  [ $RC -eq 0 ] && [ "$OUT" = "$UNKNOWN" ] && ok "⑧ $k: «켤 때의 설정은 확인하지 못했습니다» · no ★ · rc 0" || no "⑧ $k rc=$RC: $OUT"
+done
+cp "$T/launch.keep" "$L"
+FAKE_BOT="xoxb-""111111111111-222222222222-TESTTESTTESTTESTTEST"; FAKE_APP="xapp-""1-ATEST-1111111111-aaaaaaaaaaaaaaaaaaaaaaaa"
+printf '%s\n%s\n' "$FAKE_BOT" "$FAKE_APP" | python3 -I -B "$H/.slackmod/lib/slackmod_config.py" env-set-tokens --file "$EF" >/dev/null 2>&1
+SM start lead --force   # --force: this computer may run other Slack bridges · not what is tested here
+if differs 'Slack 연결 없이 켜져 있음' && ! printf '%s' "$OUT" | grep -q -e '모델(' -e '다리'; then
+  ok "⑧ Slack token added later → ★ «Slack 연결 없이 켜져 있음» only · next step «lead» · rc 0 · same process"
+else no "⑧ token later rc=$RC: $OUT"; fi
+cp "$T/env.keep" "$EF"
+: > "$H/claude-exit"   # the stand-in quits → the launcher turns into a plain shell in the same window
+left_shell() { ! ps -p "$PANE0" -o args= 2>/dev/null | grep -q '_run-main'; }
+if waitfor 20 left_shell; then
+  SM start lead
+  differs 'Claude Code 가 꺼져 있고 창만 남음' && ok "⑧ Claude Code gone (window left at a shell) → ★ «Claude Code 가 꺼져 있고 창만 남음» · rc 0 · nothing restarted" || no "⑧ dead rc=$RC: $OUT"
+else no "⑧ the stand-in claude did not exit"; fi
+rm -f "$H/claude-exit"
 SM stop lead
 TM has-session -t "=lead" && no "① stop: session still there" || { printf '%s' "$OUT" | grep -q '^lead: 껐습니다' && ok "① stop: session gone" || no "① stop: $OUT"; }
 
@@ -129,6 +174,33 @@ SM start lead
 if [ $RC -eq 5 ] && printf '%s' "$OUT" | grep -q 'lead: Slack 토큰이 아직 없습니다 → slackmod set-token lead' && ! TM has-session -t "=lead" && [ ! -e "$H/claude-args.txt" ]; then
   ok "② negative pair: Slack chosen + no token → rc 5 · set-token line · no session · claude not run (never quietly without Slack)"
 else no "② rc=$RC"; printf '%s\n' "$OUT" | tail -3; fi
+
+# ⑨ a Slack bot (the bridge = a small node stand-in that listens like the bridge does): up and quiet · bridge gone · main window gone
+cat > "$H/.slackmod/app/channel-server/dist/server.js" <<'JS'
+const fs = require('fs'), net = require('net')
+process.chdir(process.env.CLAUDE_CHANNEL_SLACK_DIR)   // a short socket path
+try { fs.unlinkSync('primary.sock') } catch {}
+fs.writeFileSync('primary.pid', String(process.pid))
+net.createServer((c) => c.end()).listen('primary.sock')
+setInterval(() => { if (fs.existsSync('bridge-exit')) process.exit(0) }, 200)
+JS
+BD="$H/.slackmod/bots/lead/slack"
+printf '%s\n%s\n' "$FAKE_BOT" "$FAKE_APP" | python3 -I -B "$H/.slackmod/lib/slackmod_config.py" env-set-tokens --file "$BD/.env" >/dev/null 2>&1
+SM start lead --force
+waitfor 20 test -s "$H/claude-args.txt"
+SM start lead --force
+[ $RC -eq 0 ] && [ "$OUT" = "$SAME" ] && ok "⑨ Slack bot up as configured → the one line, no ★" || no "⑨ quiet rc=$RC: $OUT"
+: > "$BD/bridge-exit"
+nobridge() { ! ps -ww -eo args= | grep -F "$H/.slackmod/bin/slackmod _run-bridge lead" | grep -qv grep; }
+if waitfor 20 nobridge; then
+  SM start lead --force
+  [ $RC -eq 0 ] && printf '%s' "$OUT" | grep -q '^lead: 이미 켜져 있습니다 · ★ 지금 설정과 다릅니다: Slack 다리가 꺼져 있음$' && ok "⑨ bridge gone → ★ «Slack 다리가 꺼져 있음»" || no "⑨ bridge rc=$RC: $OUT"
+else no "⑨ the bridge stand-in did not stop"; fi
+TM kill-window -t "=lead:main"
+SM start lead --force
+[ $RC -eq 0 ] && printf '%s' "$OUT" | grep -q '^lead: 이미 켜져 있습니다 · ★ 지금 설정과 다릅니다: 봇 창(main)이 없음$' && ok "⑨ main window gone → ★ «봇 창(main)이 없음»" || no "⑨ no main rc=$RC: $OUT"
+SM stop lead
+tmux -S "$TSOCK" kill-server >/dev/null 2>&1
 sl="$(python3 -I -B "$PL" "$H/.slackmod/setup.json" --start-line --home "$H" 2>&1)"
 [ "$sl" = "$(printf '%s\n' "봇 켜기: ${S} (맥은 Ubuntu 창 대신 새 터미널 창) — Slack 토큰을 넣은 뒤에 켜집니다" "$FS")" ] && ok "② Slack chosen: the same sentence · «Slack 토큰을 넣은 뒤에 켜집니다»" || no "② start-line: [$sl]"
 finish

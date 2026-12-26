@@ -130,16 +130,21 @@ What the wizard asks, how to start the bots again, the web board, and what to do
 4. To see what a bot is doing, run `slackmod attach <bot>` in the terminal — the bot's screen opens (in tmux, to leave: press Ctrl+b, release, then d). The status board beside it shows whether the bot and its sub-sessions are working, idle or waiting.
 5. Not sure what to ask for? Ask the bot «what should I use?» — it picks only from the features this bot really has.
 
-After you restart the computer, the bots do not start by themselves. Run `slackmod start all` once in the terminal.
+After you restart the computer, the bots do not start by themselves. Run `slackmod start all --attach` once in the terminal. It starts the bots and opens one new terminal window for each bot nobody is looking at (macOS Terminal · iTerm2 · Windows Terminal · x-terminal-emulator on Linux). Inside tmux, cmux or herdr, over SSH, or in any other terminal, it opens nothing and shows the line to type. To reopen only the windows, run `slackmod attach all`. If a bot that is already running differs from the current settings, you see «★ 지금 설정과 다릅니다» (differs from the current settings) and how to start it again. We have confirmed a real new window only with the macOS Terminal app.
 
 If you turn on the web board (optional), you can see the bots and how far each project has come in this computer's browser. How to turn it on is in [«Turn on the web board» in the install guide](docs/install.en.md#turn-on-the-web-board-optional).
 
 ### Public repositories that go well with it
 
-These are our public repositories that the wizard's "recommended skills" section suggests when they fit (only what you pick goes in). To add one yourself, type the two lines inside Claude Code.
+These are our public plugins that the wizard's "recommended skills" section suggests when they fit (only what you pick goes in). They all come from one plugin marketplace (https://github.com/treylom/tofukyung-plugins). To add them yourself, type these inside Claude Code, in this order.
 
-- Notes-folder organizing helper — https://github.com/treylom/knowledge-manager · `/plugin marketplace add treylom/knowledge-manager` → `/plugin install km@knowledge-manager`
-- Polishing request prompts — https://github.com/treylom/prompt-engineering-skills · `/plugin marketplace add treylom/prompt-engineering-skills` → `/plugin install prompt-engineering-skills@prompt-engineering-skills`
+- First, add the marketplace (once) — `/plugin marketplace add treylom/tofukyung-plugins`
+- Notes-folder organizing helper — https://github.com/treylom/knowledge-manager · `/plugin install km@tofukyung-plugins`
+- Polishing request prompts — https://github.com/treylom/prompt-engineering-skills · `/plugin install prompt-engineering-skills@tofukyung-plugins`
+
+**We recommend turning on auto-update.** In Claude Code choose `/plugin → Marketplaces → tofukyung-plugins → Turn on auto-update`. Marketplaces that are not Anthropic's start with it off. With it on, Claude Code fetches new versions of every plugin you got from this marketplace while you use it, and applies them the next time you start it (or on `/reload-plugins`). mod-for-slack bot windows keep the Claude Code program on its fixed version and update only the plugins of marketplaces that have auto-update on (Anthropic's official marketplaces are on from the start, so those update too). This follows the official Claude Code documentation; we have not confirmed that a new version actually arrives.
+
+If you added a plugin earlier from a marketplace named after its repository, such as `km@knowledge-manager`, turn the old one off in `/plugin` (Disable) before installing the new one. When two copies of the same plugin are both on, the hooks of one do not run.
 
 ## Undo
 
