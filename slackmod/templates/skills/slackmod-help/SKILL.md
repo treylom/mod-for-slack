@@ -19,7 +19,7 @@ description: 사용자가 «무엇을 쓰면 되나요?», «이 봇이 뭘 할 
 ## mod-for-slack 자체에 대해 물으면
 - 봇 상태: 터미널 `slackmod status`
 - 컴퓨터를 다시 켠 뒤: 터미널 `slackmod start all --attach`(모두 켜고 봇마다 창 열기) · 창만 다시 열기 `slackmod attach all`
-- «★ 지금 설정과 다릅니다» 가 나오면: 새 터미널 창에서 그 봇 이름을 칩니다(그 봇만 새 대화로 다시 켬)
+- «★ 지금 설정과 다릅니다» 가 나오면: 새 터미널 창에서 그 봇 이름 입력(그 봇만 새 대화로 다시 켬)
 - 설치 점검 표: Claude Code 에서 `/mods-setup:setup --section doctor` 또는 설치 마법사의 점검 단계
 - 방금 설치 되돌리기: `slackmod undo`(먼저 보여 줌) → `slackmod undo --yes` · 설치 뒤 손으로 고친 파일이 있으면 멈춥니다 · Slack 토큰은 그대로
 - 봇 생각 깊이: `slackmod effort`(지금 값) · `slackmod set-effort <봇|all> <low|medium|high|xhigh|max|default>` → 그 봇을 껐다 켜면 적용

@@ -130,21 +130,21 @@ Slack 앱이 아직 없으면 [Slack 앱 만들고 열쇠 받기](docs/slack-app
 4. 봇이 무엇을 하는지 보려면 터미널에서 `slackmod attach <봇>` — 봇 화면이 열립니다(tmux 라면 나오기 = Ctrl+b 를 눌렀다 뗀 뒤 d). 화면 옆 현황판에 봇과 하위 세션이 지금 일하는지·쉬는지·기다리는지가 보입니다.
 5. 무엇을 시킬 수 있는지 모르겠으면 봇에게 «무엇을 쓰면 되나요?»라고 물어보세요 — 이 봇에 실제로 들어 있는 기능만 골라 알려 줍니다.
 
-컴퓨터를 다시 켠 뒤에는 봇이 저절로 켜지지 않습니다. 터미널에서 `slackmod start all --attach` 를 한 번 치세요. 봇을 켜고, 보는 창이 없는 봇마다 새 터미널 창을 열어 붙입니다(맥 터미널 · iTerm2 · Windows Terminal · 리눅스의 x-terminal-emulator). tmux · cmux · herdr 안, SSH 접속, 그 밖의 터미널에서는 창을 열지 않고 칠 줄을 알려 줍니다. 창만 다시 열 때는 `slackmod attach all` 입니다. 이미 켜진 봇이 지금 설정과 다르면 «★ 지금 설정과 다릅니다» 와 새로 켜는 법이 함께 나옵니다. 새 창이 실제로 뜨는 것은 맥 기본 터미널에서만 확인했습니다.
+컴퓨터를 다시 켠 뒤에는 봇이 저절로 켜지지 않습니다. 터미널에서 `slackmod start all --attach` 를 한 번 치세요. 봇을 켜고, 열린 화면이 없는 봇마다 새 터미널 창을 열어 연결합니다(맥 터미널 · iTerm2 · Windows Terminal · 리눅스의 x-terminal-emulator). tmux · cmux · herdr 안, SSH 접속, 그 밖의 터미널에서는 창을 열지 않고 직접 입력할 명령을 알려 줍니다. 창만 다시 열 때는 `slackmod attach all` 입니다. 이미 켜진 봇이 지금 설정과 다르면 «★ 지금 설정과 다릅니다» 와 새로 켜는 법이 함께 나옵니다. 새 창이 실제로 뜨는 것은 맥 기본 터미널에서만 확인했습니다.
 
 웹 현황판(선택)을 켜면 봇들과 프로젝트마다 일이 어디까지 왔는지를 이 컴퓨터 브라우저에서 볼 수 있습니다. 켜는 법은 [설치 안내의 «현황판 켜기»](docs/install.md#현황판-켜기-선택)를 보세요.
 
 ### 함께 쓰면 좋은 공개 저장소
 
-설치 마법사의 «추천 스킬» 칸이 조건에 맞을 때 권하는 우리 공개 플러그인입니다(고른 것만 넣습니다). 모음 마켓 하나(https://github.com/treylom/tofukyung-plugins)에서 받습니다. 따로 넣으려면 Claude Code 안에서 차례로 칩니다.
+설치 마법사의 «추천 스킬» 칸이 조건에 맞을 때 권하는 우리 공개 플러그인입니다(고른 것만 넣습니다). 모음 마켓 하나(https://github.com/treylom/tofukyung-plugins)에서 받습니다. 따로 설치하려면 Claude Code 안에서 차례로 입력합니다.
 
-- 먼저 모음 마켓 더하기(한 번) — `/plugin marketplace add treylom/tofukyung-plugins`
+- 먼저 모음 마켓 추가하기(처음 한 번만) — `/plugin marketplace add treylom/tofukyung-plugins`
 - 노트 폴더 정리 도우미 — https://github.com/treylom/knowledge-manager · `/plugin install km@tofukyung-plugins`
 - 부탁 글 다듬기 — https://github.com/treylom/prompt-engineering-skills · `/plugin install prompt-engineering-skills@tofukyung-plugins`
 
-**자동 업데이트를 켜 두기를 권합니다.** Claude Code 에서 `/plugin → Marketplaces → tofukyung-plugins → Turn on auto-update` 를 고르세요. tofukyung-plugins 같은 바깥 마켓은 처음에 꺼져 있습니다. 켜 두면 Claude Code 를 쓰는 동안 이 마켓에서 받은 플러그인을 모두 새 판으로 받아 두고, 다음에 켤 때(또는 `/reload-plugins`) 적용합니다. mod-for-slack 봇 창은 Claude Code 본체의 판은 고정한 채, 켜 둔 마켓의 플러그인만 갱신합니다(Anthropic 공식 마켓은 처음부터 켜져 있어 함께 갱신됩니다). 이 동작은 Claude Code 공식 안내를 따른 것이고, 실제로 새 판이 받아지는 것까지는 확인하지 못했습니다.
+**자동 업데이트를 켜 두기를 권합니다.** Claude Code 에서 `/plugin → Marketplaces → tofukyung-plugins → Turn on auto-update` 를 고르세요. tofukyung-plugins 같은 외부 마켓플레이스는 처음에 꺼져 있습니다. 켜 두면 Claude Code를 쓰는 동안 이 마켓에서 받은 플러그인을 모두 새 버전으로 받아 두고, 다음에 켤 때(또는 `/reload-plugins`) 적용합니다. mod-for-slack 봇 창은 Claude Code 본체 버전은 고정한 채, 켜 둔 마켓의 플러그인만 업데이트합니다(Anthropic 공식 마켓은 처음부터 켜져 있어 함께 업데이트됩니다). 이 동작은 Claude Code 공식 안내를 따른 것이고, 실제로 새 판이 받아지는 것까지는 확인하지 못했습니다.
 
-예전에 `km@knowledge-manager` 처럼 저장소 이름의 마켓에서 넣었다면 `/plugin` 에서 옛 것을 끄고(Disable) 새로 넣으세요. 같은 플러그인 두 벌을 함께 켜면 한쪽의 훅이 돌지 않습니다.
+예전에 `km@knowledge-manager` 처럼 개별 저장소 마켓에서 설치했다면 `/plugin` 메뉴에서 예전 것을 끄고(Disable) 새로 설치하세요. 같은 플러그인을 중복으로 켜 두면 한쪽의 자동 실행(훅)이 동작하지 않습니다.
 
 ## 되돌리기
 

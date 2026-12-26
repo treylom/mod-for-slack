@@ -33,7 +33,7 @@ Slack 채널에 메시지를 보내면 봇이 받고, 여러 단계가 걸리는
 7. 봇마다 토큰: `slackmod set-token chonggwal` (붙여 넣어도 화면에 안 보임 · 봇마다 Slack 앱이 따로여야 함 · 앱이 없으면 `slack-app-manifest.json` 으로 만들기 — 그 안 `name`·`display_name` 을 봇 이름으로)
 8. Windows 겹침 확인: `slackmod check-windows` — Windows 쪽에서 같은 Slack 앱을 켜 둔 창이 있으면 먼저 닫습니다(두 곳이 동시에 켜지면 Slack 이 메시지를 나눠 보내 한쪽이 못 받음).
 9. 켜기: 봇 하나씩 `chonggwal` · `docbot`(이미 켜져 있으면 그 봇만 끄고 새 대화로 켠 뒤 그 화면으로 들어감 · 켠 직후 30초쯤 온 Slack 글은 다시 보내기) / 한 번에 `allbots` · 끄기 `chonggwal-stop` · `allbots-stop`
-10. 컴퓨터를 다시 켠 뒤: `slackmod start all --attach` = 모두 켜고, 보는 창이 없는 봇마다 새 터미널 창 열기(창만 = `slackmod attach all` · tmux · cmux · herdr · SSH 안에서는 칠 줄만 보여 줌). 이미 켜진 봇이 지금 설정과 다르면 «★ 지금 설정과 다릅니다» 를 알립니다(저절로 끄지 않음).
+10. 컴퓨터를 다시 켠 뒤: `slackmod start all --attach` = 모두 켜고, 열린 화면이 없는 봇마다 새 터미널 창 열기(창만 = `slackmod attach all` · tmux · cmux · herdr · SSH 안에서는 입력할 명령만 보여 줌). 이미 켜진 봇이 지금 설정과 다르면 «★ 지금 설정과 다릅니다» 알림(저절로 끄지 않음).
 11. 처음 켠 봇은 확인 화면이 뜹니다: `slackmod attach chonggwal` → 폴더 신뢰 · 권한 건너뛰기 경고 = 처음 한 번, 커서가 «No, exit» 에 있으니 아래 화살표로 «Yes» → Enter(그냥 Enter = 봇 꺼짐) · 개발 채널 확인 = 켤 때마다(`slackmod start` 가 대신 고름 · 끄기 `SLACKMOD_NO_AUTO_DEVCHANNEL=1`) → 나오기 `Ctrl+b` 뗀 뒤 `d`
 12. 상태: `slackmod status` (켜짐 · 다리 · 토큰 · 하위 창 수)
 

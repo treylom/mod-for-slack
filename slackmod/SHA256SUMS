@@ -1,5 +1,5 @@
-0509794f5520ff20ac7ca50e2a62ba25c4dd1103a7ea11c53157b231861db84f  ./MANIFEST.txt
-1a34436791c817283ab5f5db9eef85adfdd775fa5ff8fe2449ea53856cba1dd8  ./README.md
+e0297e8b5fa73c39c29bed5d95154c78cb4eb5626025341cf89e93bea6f3fe14  ./MANIFEST.txt
+ba92b0dd7fc441275e505aac28a30b6026cbc429139cd90a72d8c176ceaf11d8  ./README.md
 b1c3924e712b81d77bd57062b7800c56c2d05cc3d9254e5e9285527d78ba19e3  ./app/channel-server/.env.example
 9109a70b164b9abe881ca98ebde2d8a3ca4bacbcaf6d3907caa5ba8aa265133c  ./app/channel-server/BRIDGE-SOURCE.txt
 ddc903a46fb6a20493fe8b50111ccbb8f16da56a0895f94ed9d21c207af7d64d  ./app/channel-server/LICENSE
@@ -206,7 +206,7 @@ cebb0b25809e619c06c203ee360b1ccde6b067a4961a0f4a3c25adb8d1d2a869  ./lib/route_ju
 d99fd0f9d7ac29675a3aab73a262a82445718181f7e4e67b13ccf1ae562d80e6  ./slack-app-manifest.json
 d88bc68a392511f521c948d9ad5b29b8de8c115a62366b47ab3df7a2abc7f8f0  ./templates/main-contract-solo.md
 4aa4105faf418208417fe81f5094fd4857e8a9d0815c8a3f11adf3787c8605b7  ./templates/main-contract.md
-849698168764f25ffad27dc9be4e013996ea302cb92a188e833026fe00b6e70e  ./templates/skills/slackmod-help/SKILL.md
+246eadcb30772e448bfcfefcbae9117e581e112ade5318dfd2287a1f23112a91  ./templates/skills/slackmod-help/SKILL.md
 ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356  ./templates/starter-wiki/.obsidian/app.json
 e38429ca5069bdeb35cdcbb797de6175e44da20b4b7a46741e7be505d0625720  ./templates/starter-wiki/00-시작/시작.md
 8a3ef9e9790b36c9356fd3f0b3cfa367036ee1735e1ae8c45a3f51ab075f0f06  ./templates/starter-wiki/README.md
