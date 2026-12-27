@@ -1,9 +1,9 @@
 /**
- * DM threading: a reply to a DM goes into that DM message's thread. It is NOT
- * copied into the DM body by default (`reply_broadcast` off): the reply ends
- * with a link to itself instead (dm-self-link.ts), so the DM stays one line per
- * request and the newest comment is still one click away. A bridge .env with
- * SLACK_DM_REPLY_BROADCAST=1 brings the copy back.
+ * DM threading: a reply to a DM goes into that DM message's thread and ends
+ * with a link to itself (dm-self-link.ts). In the OWNER's DM it is also shown in
+ * the DM itself (`reply_broadcast`) while the owner tag is on (owner-auto-tag.ts)
+ * — a reply that stays in the thread is easy to miss. In another DM it stays in
+ * the thread unless the bridge .env says SLACK_DM_REPLY_BROADCAST=1.
  *
  * Pure helpers; server.ts wires them in.
  */
@@ -18,24 +18,33 @@ export function dmBroadcastDefault(envValue, processValue) {
     const v = (envValue ?? processValue ?? '').trim();
     return v === '1';
 }
+/** Owner DM: a threaded reply is always shown in the DM too while the owner tag is on.
+ * An explicit SLACK_DM_REPLY_BROADCAST=0 in the bridge .env (thread only) still wins. */
+export function ownerDmThreadAlways(ownerTagOn, dmBroadcastValue) {
+    return ownerTagOn && (dmBroadcastValue ?? '').trim() !== '0';
+}
 /**
  * Where a reply goes and whether it is broadcast.
  * - Channel target: thread_ts passes through unchanged; broadcast only when
  *   the session asked for it explicitly (reply_broadcast: true) on a threaded
- *   reply — used for threads bound to a project, so the reply also shows in
- *   the channel. Default stays off (a channel must not fill up with bot
+ *   reply, or the reply is for the owner (server.ts passes true then) — used
+ *   for threads bound to a project too, so the reply also shows in the channel. Default stays off (a channel must not fill up with bot
  *   answers), and the DM default never reaches a channel.
  * - DM target: a thread_ts only counts if a real DM inbound carried it (the
  *   message's own ts or the thread it was written in) — a model-invented one
  *   is dropped and the reply goes top-level. A threaded DM reply is never
  *   broadcast while the bridge setting is off (the default), whatever the
  *   session asked; with the setting on, the session's choice wins (default on).
+ * - Owner DM (isOwnerDm) while ownerDmAlways is on: a threaded reply is always
+ *   broadcast, whatever the session asked.
  */
 export function resolveReplyThreading(args) {
     const { isImTarget, requestedThreadTs, knownImThreads, requestedBroadcast } = args;
     if (!isImTarget)
         return { threadTs: requestedThreadTs, broadcast: Boolean(requestedThreadTs) && requestedBroadcast === true };
     const threadTs = requestedThreadTs && knownImThreads.has(requestedThreadTs) ? requestedThreadTs : undefined;
+    if (threadTs && args.isOwnerDm === true && args.ownerDmAlways === true)
+        return { threadTs, broadcast: true };
     const broadcast = threadTs && args.dmBroadcastDefault ? (requestedBroadcast ?? true) : false;
     return { threadTs, broadcast };
 }

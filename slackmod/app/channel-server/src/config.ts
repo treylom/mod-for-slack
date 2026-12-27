@@ -38,8 +38,12 @@ export interface ChannelEnv {
   // 64 MiB to one `.1`. Unset (or anything but exactly '1') = no file. This .env key is the only switch.
   // Turn it on only for a silence watcher that reads the file.
   SLACK_RAW_LOG?: string;
-  // OPTIONAL: '1' also shows a threaded DM reply in the DM itself (reply_broadcast).
-  // Unset = thread only (dm-thread.ts).
+  // OPTIONAL: '0' turns off the owner tag on answers (owner-auto-tag.ts): the owner's mention at the start of
+  // answers in the owner's DM and in channel threads the owner wrote in, and showing those answers in the
+  // channel / DM itself too. Unset = on. config.json `owner_tag: false` writes the 0.
+  SLACK_OWNER_AUTO_TAG?: string;
+  // OPTIONAL: '1' also shows a threaded DM reply in the DM itself (reply_broadcast), for every DM.
+  // Unset = only in the owner's DM while the owner tag is on; '0' = thread only there too (dm-thread.ts).
   SLACK_DM_REPLY_BROADCAST?: string;
   // OPTIONAL: '0' drops the «최근 댓글: <link>» last line of a threaded DM reply
   // (dm-self-link.ts). Unset = on.

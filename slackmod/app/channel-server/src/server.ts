@@ -38,7 +38,8 @@ import { ClientToServer, encodeLine, type ClientToServerMsg, type ServerToClient
 import { LineReader } from './line-reader.js';
 import { postChunked } from './split-reply.js';
 import { pickInboundDoneKey } from './pending-key.js';
-import { dmBroadcastDefault, inboundThreadTs, isRealDmMessage, resolveReplyThreading } from './dm-thread.js';
+import { dmBroadcastDefault, inboundThreadTs, isRealDmMessage, ownerDmThreadAlways, resolveReplyThreading } from './dm-thread.js';
+import { createOwnerTagger, ownerAutoTagOn } from './owner-auto-tag.js';
 import { DM_SELF_LINK_RESERVE, dmSelfLinkEnabled, pointAtSelf, standInLine } from './dm-self-link.js';
 import { SLACK_CHUNK_LIMIT } from './split-reply.js';
 import { createOwnerTagCopier, parseOwnerTagCopyConfig } from './owner-tag-copy.js';
@@ -113,6 +114,13 @@ function main(): void {
   const dropNoticeEnabled = (env.SLACK_DROP_NOTICE ?? process.env.CLAUDE_CHANNEL_DROP_NOTICE) === '1';
   // A threaded DM reply stays in the thread (no copy in the DM body) unless this bridge's .env sets 1.
   const dmReplyBroadcast = dmBroadcastDefault(env.SLACK_DM_REPLY_BROADCAST, process.env.CLAUDE_CHANNEL_DM_REPLY_BROADCAST);
+  // Owner tag on answers (owner-auto-tag.ts): on unless this bridge's .env sets 0. The same switch shows a threaded
+  // reply in the owner's DM in the DM itself too (dm-thread.ts ownerDmThreadAlways).
+  const ownerAutoTag = ownerAutoTagOn(env.ALLOWED_SLACK_USER_ID, env.SLACK_OWNER_AUTO_TAG, process.env.SLACK_OWNER_AUTO_TAG);
+  const ownerDmAlways = ownerDmThreadAlways(ownerAutoTag, env.SLACK_DM_REPLY_BROADCAST ?? process.env.CLAUDE_CHANNEL_DM_REPLY_BROADCAST);
+  // The owner's DM channel(s) with this bot: seeded at start and learned from the owner's own DM messages.
+  const ownerDmChannels = new Set<string>();
+  log('server', `owner tag on answers: ${ownerAutoTag ? 'on' : 'off'}`);
   // A threaded DM reply ends with a link to itself (dm-self-link.ts) unless this bridge's .env sets 0.
   const dmSelfLink = dmSelfLinkEnabled(env.SLACK_DM_SELF_LINK, process.env.CLAUDE_CHANNEL_DM_SELF_LINK);
   // 2026-10-22: notice for an allowed peer's post without a mention ('bot-no-mention') —
@@ -149,6 +157,7 @@ function main(): void {
       for (const conv of res.channels ?? []) {
         if (conv.id && conv.user === env.ALLOWED_SLACK_USER_ID) {
           allowedChannels.add(conv.id);
+          ownerDmChannels.add(conv.id);
           channelKindByChannel.set(conv.id, 'im');
           seeded += 1;
         }
@@ -335,6 +344,8 @@ function main(): void {
   // call fails instead of waiting (the 10-13 pilot's sending policy) — so a slow
   // Slack never holds a drop, and the post's result becomes receipt 1.
   const noMentionWeb = new WebClient(env.SLACK_BOT_TOKEN, { timeout: 3000, retryConfig: { retries: 0 }, rejectRateLimitedCalls: true });
+  // Owner tag lookup: on the notice client, never on the one that posts (a 429 there would hold the reply back).
+  const tagOwner = createOwnerTagger({ ownerId: env.ALLOWED_SLACK_USER_ID, on: ownerAutoTag, replies: (a) => noMentionWeb.conversations.replies(a), note: (line) => log('server', line) });
   const noMentionSender = new NoMentionSender({
     selfUserId: () => botUserId,
     botName,
@@ -368,9 +379,10 @@ function main(): void {
     // 겹1: strip a model-supplied thread_ts on a DM target unless it is one a
     // real DM inbound actually carried — since 2026-10-18 that includes the
     // DM message's own ts, so a DM reply goes into that message's thread
-    // (not copied into the DM body unless the bridge .env turns that on —
-    // dm-thread.ts). Never touches non-DM targets — msg.thread_ts passes
-    // through unchanged there; it is broadcast only on an explicit reply_broadcast: true.
+    // (also shown in the DM body in the owner's DM, or when the bridge .env turns that
+    // on — dm-thread.ts). Never touches non-DM targets — msg.thread_ts passes through
+    // unchanged there; it is broadcast on an explicit reply_broadcast: true or when the
+    // reply is for the owner (owner-auto-tag.ts).
     const isImTarget = channelKindByChannel.get(target) === 'im';
     // A DM thread_ts this bridge has not seen (its memory is empty after a restart)
     // is accepted when Slack says it is a real message there.
@@ -378,12 +390,16 @@ function main(): void {
         && await isRealDmMessage((a) => web.conversations.replies(a) as Promise<{ ok?: boolean; messages?: Array<{ ts?: string; thread_ts?: string }> }>, target, msg.thread_ts)) {
       rememberImInboundThreadTs(msg.thread_ts);
     }
+    const isOwnerDm = isImTarget && ownerDmChannels.has(target);
+    const { text, channelToo } = await tagOwner({ text: msg.text, channel: target, threadTs: msg.thread_ts, isDm: isImTarget, isOwnerDm });
     const { threadTs, broadcast } = resolveReplyThreading({
       isImTarget,
       requestedThreadTs: msg.thread_ts,
       knownImThreads: imInboundThreadTsSet,
-      requestedBroadcast: msg.reply_broadcast,
+      requestedBroadcast: channelToo ? true : msg.reply_broadcast,
       dmBroadcastDefault: dmReplyBroadcast,
+      isOwnerDm,
+      ownerDmAlways,
     });
     // DM thread reply link (dm-self-link.ts): a stand-in link to the thread's newest post goes on
     // the last chunk now; after the ack, one chat.update points it at the reply itself.
@@ -391,7 +407,7 @@ function main(): void {
     const standIn = selfLink ? await standInLine(dmLinkReadWeb, { base: workspaceUrl, channel: target, threadTs: threadTs! }) : '';
     try {
       const r = await postChunked(web, {
-        channel: target, thread_ts: threadTs, text: msg.text, reply_broadcast: broadcast,
+        channel: target, thread_ts: threadTs, text, reply_broadcast: broadcast,
         ...(selfLink ? { limit: SLACK_CHUNK_LIMIT - DM_SELF_LINK_RESERVE } : {}),
         ...(standIn ? { lastSuffix: standIn } : {}),
       });
@@ -410,7 +426,7 @@ function main(): void {
       }
       // Owner-tag DM copy: after the original is posted and acknowledged; fire-and-forget, never
       // throws, never changes what the session was told (owner-tag-copy.ts).
-      void copyToOwnerDm({ target, isDmTarget: isImTarget, text: msg.text, postedTs: r.firstTs });
+      void copyToOwnerDm({ target, isDmTarget: isImTarget, text, postedTs: r.firstTs });
       // ✅ beside the receipt emoji on the inbound this reply answers: the thread
       // root when threaded, the newest pending inbound of the DM when a DM reply
       // is top-level (pending-key.ts). Fire-and-forget.
@@ -754,6 +770,7 @@ function main(): void {
       // while the owner works in a DM must not pull the next prompt into that channel.
       if (senderRole === 'owner') lastInboundChannel = event.channel;
       channelKindByChannel.set(event.channel, event.channel_type === 'im' ? 'im' : 'other'); // 겹1: which reply-target-guard branch applies
+      if (event.channel_type === 'im' && event.user === env.ALLOWED_SLACK_USER_ID) ownerDmChannels.add(event.channel);
     }
 
     // 겹1: record a genuine DM thread_ts (the user actually opened a thread

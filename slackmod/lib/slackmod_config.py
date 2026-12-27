@@ -32,6 +32,9 @@ Optional keys written by hand in config.json (a config without them behaves exac
   slack.channel_ids           [C…|"*"]   more channels for the bridge; «*» (once, never first) = every channel the bot is invited to
   children_open               "…"        the opening line the bot leaves in a thread it opened a child session in (1~80 characters · one line ·
                                          no «» · default «하위 세션이 맡았어요»; only contract.md line 9 changes, contract-solo.md never)
+  owner_tag                   true|false     answers the owner waits for start with the owner's mention (the owner's DM · channel threads the owner
+                                         wrote in) and a threaded one is also shown in the channel / DM itself (default on · false also
+                                         writes SLACK_OWNER_AUTO_TAG=0 into the bridge .env · no slack.owner_user_id = nothing happens)
   bots[].extra_channels       ["server:x"|"plugin:x@y"]   more development channels the bot window loads (after server:slack-channel)
   bots[].effort               low|medium|high|xhigh|max   «생각 깊이» → launch.sh SM_EFFORT (the bot window's --effort) · absent = account default
   bots[].projects             ["/abs/folder", …]          «작업 폴더» (≤20) → the bot folder's .claude/settings.json additionalDirectories
@@ -329,7 +332,7 @@ def problems(cfg):
         if why:
             out.append('children_open: ' + why + ' («하위 세션 쓰기» 켬일 때 스레드에 남기는 여는 말)')
     if 'owner_tag' in cfg and not isinstance(cfg['owner_tag'], bool):
-        out.append('owner_tag: true or false (the owner tag at the start of a thread reply in the owner\'s DM)')
+        out.append('owner_tag: true or false (the owner tag at the start of answers in the owner\'s DM and in channel threads the owner wrote in)')
     c = cfg.get('child') or {}
     if not isinstance(c.get('model'), str) or not MODEL.fullmatch(c.get('model', '')):
         out.append('child.model: a model name like sonnet')
@@ -890,6 +893,12 @@ def plan(cfg, root, py, node, claude, sh, pass_sha, starter_template=None):
             env[n]['ALLOWED_SLACK_GUEST_IDS'] = ','.join(s['guests'])
         elif 'guests' in s:
             env_drop.setdefault(n, []).append('ALLOWED_SLACK_GUEST_IDS')
+        # owner_tag also switches the bridge's own tag (channel threads · sub-sessions): false = 0 · true = the 0 line goes away
+        # (the bridge's default is on) · key absent in the config = untouched
+        if cfg.get('owner_tag') is False:
+            env[n]['SLACK_OWNER_AUTO_TAG'] = '0'
+        elif cfg.get('owner_tag') is True:
+            env_drop.setdefault(n, []).append('SLACK_OWNER_AUTO_TAG')
     if starter:   # made once, before the list of bots (only the files that are not there yet)
         for target, text in starter_files(starter_template or STARTER_TEMPLATE, starter):
             files.append({'path': target, 'mode': '644', 'content': text})

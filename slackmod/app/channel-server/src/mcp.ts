@@ -85,7 +85,7 @@ mcp.setRequestHandler(ListToolsRequestSchema, async () => ({
           reply_broadcast: {
             type: 'boolean',
             description:
-              'For a threaded reply: also show the reply in the conversation itself ("also send to channel"). Channel: off unless true — set true for a thread bound to a project. DM: only when the bridge .env sets SLACK_DM_REPLY_BROADCAST=1; off by default (the reply stays in the thread and ends with a link to itself). Ignored without thread_ts.',
+              'For a threaded reply: also show the reply in the conversation itself ("also send to channel"). Channel: off unless true — set true for a thread bound to a project; a reply that is for the owner is always shown. DM: always in the owner\'s DM, otherwise only when the bridge .env sets SLACK_DM_REPLY_BROADCAST=1. Ignored without thread_ts.',
           },
         },
         required: ['text'],
