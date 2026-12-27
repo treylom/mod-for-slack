@@ -46,6 +46,7 @@ python3 -I -B "$CFGPY" env-upsert --file "$ENVF" --drop SLACK_OWNER_AUTO_TAG > /
 command -v node >/dev/null 2>&1 || { echo "SKIP ③ node 없음"; exit $FAIL; }
 DIST="${BRIDGE_DIST:-$P/app/channel-server/dist}"
 [ -d "$DIST" ] || DIST="$REPO_ROOT/slackmod/app/channel-server/dist"
+[ -d "$DIST" ] || { echo "SKIP ③ 지은 Slack 연결 프로그램(dist)이 여기 없음"; exit $FAIL; }
 BRIDGE_DIST="$DIST" node --test --test-reporter=tap "$SETUP_TESTS_DIR/owner-tag-test.mjs" > "$T/tap.txt" 2>&1; rc=$?
 sed -n -e 's/^ok [0-9]* - /PASS ③ /p' -e 's/^not ok [0-9]* - /FAIL ③ /p' "$T/tap.txt"
 [ $rc -eq 0 ] && [ "$(grep -c '^ok ' "$T/tap.txt")" -ge 16 ] || { no "③ dist tests rc=$rc"; }
