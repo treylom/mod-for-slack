@@ -11,7 +11,7 @@ const DIST = resolve(process.env.BRIDGE_DIST || join(dirname(fileURLToPath(impor
 const load = (name) => import(pathToFileURL(join(DIST, name)).href);
 
 const OWNER = 'U0OWNER01';
-const T = '1700000000.000100';
+const T = '100.1';
 const TAG = `<@${OWNER}>`;
 const typed = { user: OWNER, text: '이거 확인했어?' };
 const bot = { user: 'U0BOT0001', bot_id: 'B1', text: '네' };
@@ -108,7 +108,7 @@ test('DM display: always in the owner\'s DM · other DMs, channels, top-level po
   assert.deepEqual(resolveReplyThreading({ ...dm, ownerDmAlways: false }), { threadTs: T, broadcast: false }, 'switch off = thread only, as before');
   assert.deepEqual(resolveReplyThreading({ ...dm, isImTarget: false }), { threadTs: T, broadcast: false }, 'a channel thread never uses the DM rule');
   assert.deepEqual(resolveReplyThreading({ ...dm, requestedThreadTs: undefined }), { threadTs: undefined, broadcast: false });
-  assert.deepEqual(resolveReplyThreading({ ...dm, requestedThreadTs: '1111111111.000001' }), { threadTs: undefined, broadcast: false });
+  assert.deepEqual(resolveReplyThreading({ ...dm, requestedThreadTs: '999.9' }), { threadTs: undefined, broadcast: false });
 });
 
 test('DM display follows the one switch; an explicit SLACK_DM_REPLY_BROADCAST=0 keeps replies in the thread', async () => {
