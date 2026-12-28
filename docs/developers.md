@@ -88,7 +88,7 @@ flowchart LR
 
 - **손님 차례 거절** — `src/session/index.js` 의 `tool.call` 은 손님 글이 들어온 본 턴이면 허용 목록 밖의 도구를 `{deny}` 로 그 자리에서 거절합니다. 허용 목록은 `Read` · `Glob` · `Grep` · `ToolSearch` · Slack 답 · 반응입니다. 하위 세션의 Slack 도구는 자기 스레드에만 쓰게 막습니다.
 - **관문(옛 훅 검사 자리)** — `src/hooks-port/index.js` 의 `tool.call` 은 정규식 `/^/` 로 모든 도구에 걸리고, 설정 `PreToolUse` 보다 먼저 섭니다. 매 호출 `$.process.run` 으로 파이썬 훅 실행기를 부르고, 정책이 원하면 `$.session.messages()` 도 실어 보냅니다. 실행기가 돌려준 결과를 `{deny}` 또는 덧붙일 문맥으로 합칩니다. 공개판이 그 자리에 싣는 검사는 `slackmod/hooks/pass.sh`(모두 통과) 하나입니다.
-- **바깥 MCP 고쳐 쓰기** — `src/owner/index.js` 가 `mcp__slack-channel__reply` 의 `tool.call` 에서 주인 DM 스레드 답에 주인 태그를 붙여 `next({...e, text})` 로 넘깁니다. 설정 이름은 `owner_tag` 이고 기본으로 켜져 있습니다.
+- **바깥 MCP 고쳐 쓰기** — `src/owner/index.js` 가 `mcp__slack-channel__reply` 의 `tool.call` 에서 주인 DM 스레드 답에 주인 태그를 붙여 `next({...e, text})` 로 넘깁니다. 설정 이름은 `owner_tag` 이고 기본으로 켜져 있습니다. 채널 스레드의 답과 하위 세션의 답에는 Slack 연결 프로그램이 같은 설정으로 붙이고(아래 «주인 태그»), 이미 붙은 글에는 다시 붙이지 않습니다.
 - **도구** — `spawn_child` · `list_children` · `close_child` · `send_to_child` · `report_to_parent` · `board_post` · `progress_line` 등은 `src/session/index.js` · `src/tools/index.js` 의 `session.start` 안에서 `$.tool.register` 로 등록하고, 모두 `isDeferred: false` 로 둡니다. 처리 함수는 불렸을 때만 `$.process.run` 으로 도우미를 부릅니다.
 
 ### 과장하지 않을 것
@@ -172,10 +172,10 @@ herdr 안에서는 세션 대신 herdr 작업공간 하나에 탭 두 개로 엽
 - **손님 글 제한** — 손님 글에는 대화와 답만 합니다. 손님 글이 들어온 턴에는 읽기와 Slack 답·반응 말고는 도구가 스스로 거절하고, 뒤 턴에도 손님 글의 문장(30자 이상)을 그대로 담아 하위 세션에 넘기는 일은 거절합니다. 이 제한은 mod 가 도구 호출마다 끼어들어 지킵니다.
 - **한계** — 봇이 손님 말을 바꿔 써서 넘기는 것까지는 도구로 막지 못합니다. 그 부분은 봇 규칙(손님 글은 하위 세션으로 옮기지 않는다)으로 지킵니다.
 - **주인 태그(기본 켬)** — 주인 사용자 ID(`slack.owner_user_id`)가 있으면, 주인 DM 에 쓰는 글과 주인이 쓴 적 있는 채널 스레드의 답 맨 앞에 주인 태그를 붙입니다. 스레드 답이면 채널 화면이나 DM 화면에도 함께 띄웁니다. Slack 연결 프로그램(`channel-server/src/owner-auto-tag.ts`)이 붙이므로 하위 세션의 답도 같습니다.
-  - 그대로 두는 글: 이미 주인을 부른 글(태그는 안 붙이고 화면에만 함께 띄움) · 다른 사람이나 봇을 부르며 시작하는 채널 글 · 채널 맨 위 글 · 다른 사람 DM · 주인이 쓴 적 없는 채널 스레드.
-  - 주인이 쓴 스레드인지는 Slack 에서 그 스레드를 읽어 봅니다. 3초 안에 못 읽으면 태그를 붙이고 `server.log` 에 한 줄 남깁니다. 앱 권한 `channels:history` · `groups:history` 가 없으면 늘 못 읽으니, 주인이 없는 스레드에도 태그가 붙습니다(동봉 `slack-app-manifest.json` 에는 둘 다 있음).
+  - 그대로 두는 글: 이미 주인을 부른 글(태그는 안 붙이고, 스레드 답이면 화면에만 함께 띄움) · 다른 사람이나 봇을 부르며 시작하는 채널 글 · 채널 맨 위 글 · 다른 사람 DM · 주인이 쓴 적 없는 채널 스레드.
+  - 주인이 쓴 스레드인지는 Slack 에서 그 스레드를 읽어 봅니다. 3초 안에 못 읽거나 읽기에 실패하면 태그를 붙이고 `server.log` 에 한 줄 남깁니다. 앱 권한 `channels:history` · `groups:history` 가 없으면 늘 못 읽으니, 주인이 없는 스레드에도 태그가 붙습니다(동봉 `slack-app-manifest.json` 에는 둘 다 있음).
   - 끄기: 설정에 `"owner_tag": false` 를 넣고 `bash install.sh` 를 다시 돌린 뒤 봇을 껐다 켭니다(봇의 `slack/.env` 에 `SLACK_OWNER_AUTO_TAG=0` 이 적힘). 다시 켜려면 `true` 로 바꾸고 같은 순서로 합니다.
-  - 태그는 두고 주인 DM 의 답만 스레드에 남기려면 봇의 `slack/.env` 에 `SLACK_DM_REPLY_BROADCAST=0` 을 넣습니다.
+  - 태그는 두고 주인 DM 의 답만 스레드에 남기려면 봇의 `slack/.env` 에 `SLACK_DM_REPLY_BROADCAST=0` 을 넣고 봇을 껐다 켭니다.
 - **봇끼리** — 봇끼리 스레드에서 대화할 수 있습니다. 설정 `bots[].slack_bot_user_id` 에 두 봇 ID 를 모두 채우면 서로 허용되고, 봇이 쓴 글은 받는 봇을 `@이름`(멘션)으로 불러야 전달됩니다. 봇 사이 DM 은 안 됩니다. 자세한 Slack 쪽 설정은 묶음 안 `slackmod/README.md` 의 «Slack 앱 확인»에 있습니다.
 
 ## 하위 세션과 하위 라우터
