@@ -241,7 +241,7 @@ Claude Code 의 공식 채널 플러그인(텔레그램 · 디스코드 · iMess
 
 ## 규칙과 관련 저장소
 
-이 저장소가 봇 운영 규칙 원본이 있는 곳입니다. [rules/](../rules/) 에 세 묶음이 있습니다 — Claude Code 봇용(`rules/claude-code/`) · Codex 봇용(`rules/codex/`) · 특정 봇 이야기를 뺀 일반판(`rules/general/`). 묶음마다 사본과 설치기를 담은 관련 저장소가 하나씩 있고, 그 저장소들은 맨 위 안내 줄로 이곳을 가리킵니다. 어느 저장소에 어느 묶음의 사본이 있는지는 [rules/README.md](../rules/README.md) 의 표에 있습니다.
+[rules/](../rules/) 는 우리가 봇을 운영하며 쓰는 규칙을 옮겨 둔 사본입니다. 받으신 뒤에는 자기 팀에 맞게 고쳐 쓰세요. 세 묶음이 있습니다 — Claude Code 봇용(`rules/claude-code/`) · Codex 봇용(`rules/codex/`) · 특정 봇 이야기를 뺀 일반판(`rules/general/`). 묶음마다 같은 사본과 설치기를 담은 관련 저장소가 하나씩 있고, 그 저장소들은 맨 위 안내 줄로 이곳을 가리킵니다. 어느 저장소에 어느 묶음의 사본이 있는지는 [rules/README.md](../rules/README.md) 의 표에 있습니다.
 
 ### 최근 바뀐 것
 

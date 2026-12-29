@@ -1,8 +1,8 @@
 # 규칙 (rules/)
 
-봇 운영 규칙의 원본입니다. 규칙을 고칠 때는 여기를 먼저 고치고, 같은 파일을 쓰는 저장소로 옮깁니다.
+이 폴더는 우리가 봇을 운영하며 쓰는 규칙을 옮겨 둔 사본입니다. 받으신 뒤에는 자기 팀에 맞게 고쳐 쓰세요.
 
-| 폴더 | 무엇 | 사본이 있는 저장소 |
+| 폴더 | 무엇 | 같은 사본이 있는 저장소 |
 |---|---|---|
 | `claude-code/` | Claude Code 봇 운영 규칙 14개 + `INDEX` · 채우기 안내(`FILL-IN-GUIDE`) | [ThisCode](https://github.com/treylom/ThisCode) `rules/` |
 | `codex/` | Codex 봇 쪽 같은 이름의 규칙 14개(7개는 `claude-code/` 와 같은 글, 7개는 실행 방식에 맞춰 다름) + Codex 판 `INDEX` · 채우기 안내 | [ThisCodex](https://github.com/treylom/ThisCodex) `rules/` |
@@ -15,7 +15,7 @@
 
 ## English
 
-The source of the bot operating rules. Edit here first, then carry the change to the repositories that keep a copy:
+A copy of the rules we use to run our own bots. Once you have it, change it to fit your team. Three sets, each also kept in one related repository:
 `claude-code/` (14 rules + `INDEX` and a fill-in guide · copy in ThisCode), `codex/` (the same 14 for Codex bots, 7 identical and 7 adapted, + its own `INDEX` and fill-in guide · copy in ThisCodex),
 `general/` (18 rules without bot-specific parts + an example `INDEX` and a `README`; 3 short ones + a `README` in `compact/` · copy in tofu-harness).
 Tools the rules call (files under `hooks/` · `scripts/`) are not in this repository but in the copy repositories — each ships a different set, and one is left for you to provide in your own setup; this repository's `slackmod/hooks/` and `slackmod/app/mods-harness/hooks/` belong to the kit itself. Each folder's `INDEX` maps situations to rules; cells marked `▶ Fill in` take your own values; `§` numbers are sections — of that file, or of the rule named in front (e.g. `autonomy §2`).

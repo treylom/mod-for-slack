@@ -241,7 +241,7 @@ The product name is mod-for-slack. So that existing installs keep working, the c
 
 ## Rules and related repositories
 
-This repository is where the original bot operating rules live. [rules/](../rules/) has three sets — for Claude Code bots (`rules/claude-code/`) · for Codex bots (`rules/codex/`) · a general edition without bot-specific parts (`rules/general/`). Each set has one related repository that holds a copy of it with an installer, and those repositories point back here in their top line. Which repository holds which set is in the table in [rules/README.md](../rules/README.md).
+[rules/](../rules/) is a copy of the rules we use to run our own bots. Once you have it, change it to fit your team. It has three sets — for Claude Code bots (`rules/claude-code/`) · for Codex bots (`rules/codex/`) · a general edition without bot-specific parts (`rules/general/`). Each set has one related repository that holds the same copy with an installer, and those repositories point back here in their top line. Which repository holds which set is in the table in [rules/README.md](../rules/README.md).
 
 ### Recent changes
 
