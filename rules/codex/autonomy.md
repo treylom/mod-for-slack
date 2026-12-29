@@ -8,10 +8,21 @@ reached partial / blocked / awaiting-permission state.
   the result**.
 - Pre-response self-check: (1) framing clear (2) enough info (3) reversible
   (4) needs agreement?
-- Confirm is justified only for: **destructive·irreversible** + **the user's
-  authority domain** (live-service restart timing / public-repo change / bot
-  capability expansion) + **insufficient info** — those three only. Otherwise
-  proceed, then report.
+- Get the user's approval before these:
+  1. deleting something, or any change that cannot be undone (temporary files
+     you made in this task are exempt)
+  2. publishing to a public repo or changing one
+  3. turning a running bot or service on or off
+  4. widening what a bot may do, including loosening a check
+  5. anything that costs money
+  6. changing the state of the user's accounts, another device, or an external
+     service
+  7. starting to send conversations, memory or files to a model or service
+     outside your own machines
+  8. changing how approvals work, or how messages and alerts reach the user
+- Everything else, apart from the third-party posts below: proceed, then report.
+- Missing information is not on that list: look it up first, and ask one
+  question only when the user is the only one who knows.
 - Third-party-facing actions need explicit approval (2026-09-05): a PR, issue,
   or comment on someone else's repository, a post on an external service, a
   mention of an outside person — anything that leaves the user's own assets,
@@ -65,8 +76,9 @@ reached partial / blocked / awaiting-permission state.
 
 - Immediately before saying "done / success / all set", surface **one line
   comparing the deliverable against the brief / outline / canonical source**
-  (e.g. "outline 8 items ↔ body 8 sections — match"). A completion claim with
-  no comparison line has not passed the gate.
+  (e.g. "outline 8 items ↔ body 8 sections — match"). The comparison is what
+  counts: if the line was left out, compare and add it. Do not hold back or
+  redo finished work only because a line is missing.
 - Why: in a 38-failure census (40 submitted, 2 success controls; 2026-08-05), 7 failures sat exactly at the
   declaration point — writing that ignored the approved outline, final copy
   shipped unreviewed, "it works" asserted without a measurement. The step of
@@ -153,7 +165,7 @@ Treat an open directive as your responsibility when its owner matches one of you
 
 ## 2.15 Leave open work self-advancing before ending a turn (operator directive, 2026-10-08)
 - When a turn or conversation ends with work still open, do not end on "waiting". Before stopping, attach a mechanism that lets each open lane continue on its own: (1) an event watch (file/queue change), (2) a one-shot scheduled wake-up (persistent schedulers need approval), (3) a one-line order to the owning agent — "report to <coordinate> on completion", or (4) a ledger release condition with a named re-submitter. An open lane with none of these is an unjustified deferral (see 2.10 and 2.13).
-- Only items that need the operator's explicit approval are exempt (the approval exceptions: destructive/irreversible, public exposure, capability expansion, restarting a live agent). Even those are prepared first (design, isolated test, sealed artifact) and parked as one line: "awaiting approval — what — why".
+- Only items that need the operator's explicit approval are exempt (the list in §1). Even those are prepared first (design, isolated test, sealed artifact) and parked as one line: "awaiting approval — what — why".
 - In the end-of-turn verdict line, name the mechanism per lane: `device: <which of 1–4 · coordinate>`. "Waiting for an event" without a device is a deferral.
 - Scope: every agent. Spawned workers are excluded — the main agent attaches the device.
 
