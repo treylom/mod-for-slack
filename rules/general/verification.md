@@ -2,7 +2,7 @@
 
 Trigger: you are about to say "done", "fixed", "verified", "passing" — or to end a turn after changing code/config.
 
-- **Evidence before claims.** Run the narrowest command that would prove the claim (a test, a scan, a diff, a re-read) and look at its output *before* saying it. A completion claim with no fresh evidence is a guess. (The stop-gate in [`hooks/`](../hooks/) enforces exactly this, mechanically.)
+- **Evidence before claims.** Run the narrowest command that would prove the claim (a test, a scan, a diff, a re-read) and look at its output *before* saying it. A completion claim with no fresh evidence is a guess. (The stop-gate in `hooks/` enforces exactly this, mechanically.)
 - **State the grade of your verification.** "Verified" hides a ladder: ① deterministic (script/assert) → ② scenario replay (end-to-end) → ③ independent evaluator → ④ human review. Say which rung actually ran; don't let ① quietly stand in for ③.
 - **3-tier the inputs when it matters.** ① nominal (happy path) ② deep (larger windows, all switches, deeper trees) ③ boundary (empty input, off-by-one, skip conditions). Small changes may genuinely only need ① — then say so explicitly.
 - **Name the layer you verified at.** A claim passes through layers — source → build → render → **consumer** (where the user actually looks) — and "verified" at a middle layer does not transfer upward. A PDF render that looked fine opened broken in the real slide app; files written to the repo never reached the store the user actually reads; "sent" was not "delivered". Completion claims need consumer-layer proof, or an explicit downgrade ("verified at build layer only").

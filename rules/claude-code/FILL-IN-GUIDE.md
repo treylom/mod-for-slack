@@ -5,7 +5,7 @@ line. **A blank fill-in does not error — the rule silently never applies.**
 (Example: if no completion thread id is filled in, the completion-report gate
 simply stays off and nobody notices.) Walk this checklist once per
 bot/workspace; ~15 minutes. The §0 guided onboarding
-([docs/SETUP-CONFIG-GUIDE.md](../docs/SETUP-CONFIG-GUIDE.md)) can do this
+(docs/SETUP-CONFIG-GUIDE.md) can do this
 interview for you — this file is the manual path and the reference for what
 "filled" looks like.
 

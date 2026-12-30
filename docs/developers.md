@@ -237,7 +237,7 @@ Claude Code 의 공식 채널 플러그인(텔레그램 · 디스코드 · iMess
 
 ## 이름에 대해
 
-제품 이름은 mod-for-slack 입니다. 기존 설치가 그대로 돌도록 명령 `slackmod` · 설치 폴더 `~/.slackmod` · 저장소 안 폴더 `slackmod/` · 셸 설정 칸 표식 `# >>> slackmod >>>` · 환경 변수 `SLACKMOD_*` 는 옛 이름 그대로입니다. 이미 만든 Slack 앱 이름(«SlackMod …»)도 바꾸지 않아도 됩니다. 플러그인 이름은 `mod-for-slack` 입니다 — Claude Code 는 플러그인의 상태 줄과 알림 앞에 이 이름을 붙이고(화면의 알림 줄은 «mod-for-slack:» 로 시작), 봇이 받는 도구 이름도 `mcp__mod-for-slack__…` 로 시작합니다. 이 이름은 배포 묶음을 만들 때 플러그인 사본의 설정에만 써 넣습니다. 그래서 플러그인 폴더 `app/mods-harness` · 환경 변수 `MODS_HARNESS_*` · 기록 폴더 `~/.mods-harness` 는 옛 이름 그대로입니다. 플러그인 이름이 바뀐 판으로 올리면 켜져 있던 봇은 한 번 껐다 켜야 새 이름으로 돌아갑니다(`slackmod stop all` → `slackmod start all`).
+제품 이름은 mod-for-slack 입니다. 기존 설치가 그대로 돌도록 명령 `slackmod` · 설치 폴더 `~/.slackmod` · 저장소 안 폴더 `slackmod/` · 셸 설정 칸 표식 `# >>> slackmod >>>` · 환경 변수 `SLACKMOD_*` 는 옛 이름 그대로입니다. 이미 만든 Slack 앱 이름(«SlackMod …»)도 바꾸지 않아도 됩니다. 플러그인 이름은 `mod-for-slack` 입니다 — Claude Code 는 플러그인의 상태 줄과 알림 앞에 이 이름을 붙이고(화면의 알림 줄은 «mod-for-slack:» 로 시작), 봇이 받는 도구 이름도 `mcp__mod-for-slack__…` 로 시작합니다. 이 이름은 배포 묶음을 만들 때 플러그인 사본의 설정에만 써 넣습니다. 그래서 플러그인 폴더 `app/mods-harness` · 환경 변수 `MODS_HARNESS_*` · 기록 폴더 `~/.mods-harness` 는 옛 이름 그대로입니다. 설치 마법사의 명령 `/mods-setup:setup`(마법사 플러그인 이름 `mods-setup`)도 그대로입니다 — Claude Code 는 «플러그인 이름:명령 이름» 으로 명령을 만들므로, 이름을 바꾸면 이미 외워 둔 명령이 달라지고 `install.sh` 가 Claude 창에 보내는 첫 입력도 함께 바뀌어야 합니다. 기본 노트 폴더 `~/SlackModWiki` 도 그대로입니다 — 이미 설치한 사람의 노트 폴더가 이 이름으로 만들어져 있어, 기본값만 바꾸면 먼저 설치한 사람과 새로 설치하는 사람의 폴더 이름이 달라집니다. 플러그인 작성자 표기 «mods-harness contributors» 도 그대로입니다 — 플러그인 설정(`setup/.claude-plugin/plugin.json`)의 작성자 칸과 공개판 저장소의 커밋 작성자 이름이 같은 값이라 한꺼번에 바꿔야 하기 때문입니다. 플러그인 이름이 바뀐 판으로 올리면 켜져 있던 봇은 한 번 껐다 켜야 새 이름으로 돌아갑니다(`slackmod stop all` → `slackmod start all`).
 
 ## 규칙과 관련 저장소
 

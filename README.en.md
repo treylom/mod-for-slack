@@ -136,6 +136,10 @@ After you restart the computer, the bots do not start by themselves. Run `slackm
 
 If you turn on the web board (optional), you can see the bots and how far each project has come in this computer's browser. How to turn it on is in [«Turn on the web board» in the install guide](docs/install.en.md#turn-on-the-web-board-optional).
 
+### Skipping permission checks
+
+By default the bots run with permission checks skipped. That means a bot does not ask a person before it edits a file or runs a command. To change this, edit the `permission` value in `~/.slackmod/config.json`. The default is `skip`; with `ask`, Claude Code asks as it normally does. After editing, run `bash install.sh` again, then turn the bots off and on (`slackmod stop all` → `slackmod start all`). Sub-sessions, the new windows opened for each thread, always skip permission checks, whatever this value is.
+
 ### Public repositories that go well with it
 
 These are our public plugins that the wizard's "recommended skills" section suggests when they fit (only what you pick goes in). They all come from one plugin marketplace (https://github.com/treylom/tofukyung-plugins). To add them yourself, type these inside Claude Code, in this order.

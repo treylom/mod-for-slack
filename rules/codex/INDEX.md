@@ -14,7 +14,7 @@
 > Front-loading is an accepted trade-off on large-context models; if your
 > model context is small, move rules out of the auto-loaded directory and rely
 > on this INDEX alone.
-> Full convention + the Codex-bot variant: [docs/rules-system.md](../docs/rules-system.md).
+> Full convention + the Codex-bot variant: docs/rules-system.md (not in this repository — it lives in the repositories that carry a copy of these rules; see [README](../README.md)).
 >
 > **How to use (self-check every turn)**: scan the trigger table below → if a
 > row matches the current situation, Read that row's rule file → apply it. No
@@ -52,5 +52,5 @@ specifics. Adapt them; do not ship them blank — a blank fill-in does not
 error, the rule just silently never fires. Walk
 [FILL-IN-GUIDE.md](FILL-IN-GUIDE.md) (what each blank means, where to find the
 value, filled examples, what breaks if skipped). (The §0 guided onboarding in
-[docs/SETUP-CONFIG-GUIDE.md](../docs/SETUP-CONFIG-GUIDE.md) can scaffold + fill
+docs/SETUP-CONFIG-GUIDE.md can scaffold + fill
 these for you via `/prompt` + `/using-superpowers`.)
