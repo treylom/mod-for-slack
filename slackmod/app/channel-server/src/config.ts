@@ -39,7 +39,7 @@ export interface ChannelEnv {
   // Turn it on only for a silence watcher that reads the file.
   SLACK_RAW_LOG?: string;
   // OPTIONAL: '0' turns off the owner tag on answers (owner-auto-tag.ts): the owner's mention at the start of
-  // answers in the owner's DM and in channel threads the owner wrote in, and showing those answers in the
+  // answers in the owner's DM and in channel threads only the owner wrote in, and showing those answers in the
   // channel / DM itself too. Unset = on. config.json `owner_tag: false` writes the 0.
   SLACK_OWNER_AUTO_TAG?: string;
   // OPTIONAL: '1' also shows a threaded DM reply in the DM itself (reply_broadcast), for every DM.

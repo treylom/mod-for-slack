@@ -412,8 +412,9 @@ function main() {
                     log('dm-link', `update of ${lastTs} failed — ${standIn ? 'stand-in link kept' : 'no link line'}`); });
             }
             // Owner-tag DM copy: after the original is posted and acknowledged; fire-and-forget, never
-            // throws, never changes what the session was told (owner-tag-copy.ts).
-            void copyToOwnerDm({ target, isDmTarget: isImTarget, text, postedTs: r.firstTs });
+            // throws, never changes what the session was told (owner-tag-copy.ts). `msg.text`: only a
+            // mention the session wrote itself is copied, never one added above.
+            void copyToOwnerDm({ target, isDmTarget: isImTarget, text: msg.text, postedTs: r.firstTs });
             // ✅ beside the receipt emoji on the inbound this reply answers: the thread
             // root when threaded, the newest pending inbound of the DM when a DM reply
             // is top-level (pending-key.ts). Fire-and-forget.
@@ -763,6 +764,8 @@ function main() {
         // root so follow-ups inside it pass the target gate without a re-mention.
         if (event.channel_type !== 'im') {
             rememberThread(event.thread_ts ?? ts);
+            if (senderRole)
+                tagOwner.received(event.channel ?? '', event.thread_ts ?? ts, senderRole === 'owner'); // who asked here (owner-auto-tag.ts)
         }
         // A permission verdict is the owner's alone. Neither a guest nor a peer bot (senderRole null) can reach here
         // with one today — the mention gates above rule it out — and this keeps it so even if a gate or the pattern
