@@ -20,11 +20,11 @@ export function createOwnerTagger(opts) {
         if (!m.user || m.bot_id || m.app_id)
             return;
         const key = `${channel}:${ts}`;
-        if (!handedOver.has(key) && handedOver.size >= THREADS_KEPT) {
-            const [oldest] = handedOver.keys();
-            handedOver.delete(oldest);
-        }
-        handedOver.set(key, (handedOver.get(key) ?? new Set()).add(m.user));
+        const people = handedOver.get(key) ?? new Set();
+        handedOver.delete(key); // set again below: the threads nobody asked in for longest stay at the front
+        handedOver.set(key, people.add(m.user));
+        if (handedOver.size > THREADS_KEPT)
+            handedOver.delete(handedOver.keys().next().value);
     }
     /** The same from the thread itself: a guest's post counts only when it calls this bot, as at the bridge's sender gate. */
     async function readThread(channel, ts, stopped) {
@@ -45,23 +45,17 @@ export function createOwnerTagger(opts) {
         return asked;
     }
     async function whoAsked(channel, ts) {
+        const key = `${channel}:${ts}`;
         let timer;
         let late = false;
-        try {
-            return [...await Promise.race([
-                    readThread(channel, ts, () => late),
-                    new Promise((_, reject) => { timer = setTimeout(() => { late = true; reject(new Error('timeout')); }, opts.timeoutMs ?? 3000); }),
-                ])];
-        }
-        catch (err) {
-            const key = `${channel}:${ts}`;
-            const known = [...(handedOver.get(key) ?? [])];
-            opts.note?.(`owner tag: thread ${key} not read (${err instanceof Error ? err.message : String(err)}) — ${known.length ? 'tagged by the posts handed over since the bridge started' : 'left as it is'}`);
-            return known;
-        }
-        finally {
-            clearTimeout(timer);
-        }
+        const read = await Promise.race([
+            readThread(channel, ts, () => late),
+            new Promise((_, reject) => { timer = setTimeout(() => { late = true; reject(new Error('timeout')); }, opts.timeoutMs ?? 3000); }),
+        ]).catch((err) => {
+            opts.note?.(`owner tag: thread ${key} not read (${err instanceof Error ? err.message : String(err)}) — ${handedOver.has(key) ? 'tagged by the posts handed over since the bridge started' : 'left as it is'}`);
+            return [];
+        }).finally(() => clearTimeout(timer));
+        return [...new Set([...read, ...(handedOver.get(key) ?? [])])];
     }
     const tagAnswer = async (a) => {
         if (!opts.on || (a.isDm ? !a.isOwnerDm : !a.threadTs))

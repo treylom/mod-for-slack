@@ -1,4 +1,4 @@
-bridge commit: a094759b7ab5f39dee3d58431c9c6841a5009e5c
+bridge commit: 18350ca0724043952af79cf66eb75e0259f0c5ab
 built dist/server.js sha256 (before scrub): 64f8e3cb12c4d0b583a8f058179468a5c2935bff0061dbd79c159103fae861b2
 built dist/mcp.js sha256 (before scrub): eac95afa441284b980f3509bbcc7f63b8633a9a78a859a2aa2e54439b5597963
 shipped dist/server.js sha256: 7b49eed40dca93277b887ad947509bb6780cff3ab7ff6a3c8604b38942800c9c

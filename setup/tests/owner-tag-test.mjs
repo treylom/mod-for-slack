@@ -90,10 +90,19 @@ test('a teammate who asks is tagged like the owner, and the owner too in a threa
   assert.deepEqual(await run1([mate], { text: '- 하나' }), says(`${MATE}\n- 하나`));
 });
 
-test('a thread that was read decides alone: the posts handed over are for when it cannot be', async () => {
-  const b = await tagger([typed]);
+test('a post handed over but not in the thread yet as Slack returns it: its author is tagged too', async () => {
+  const b = await tagger([mate]);
   b.received('C1', T, mate);
-  assert.equal((await b.run()).text, `${TAG} 맞습니다.`);
+  b.received('C1', T, { ...mate, user: 'U0GUEST02' });
+  assert.deepEqual(await b.run(), { text: `${MATE} <@U0GUEST02> 맞습니다.`, channelToo: true });
+});
+
+test('posts handed over are remembered for 500 threads; the one nobody has asked in for longest goes first', async () => {
+  const b = await tagger([], { replies: async () => ({ ok: false, error: 'missing_scope' }) });
+  for (const t of ['quiet', 'busy']) b.received('C1', t, mate);
+  for (let i = 0; i < 500; i++) { b.received('C1', `t${i}`, mate); if (i === 400) b.received('C1', 'busy', mate); }
+  assert.equal((await b.run({ threadTs: 'quiet' })).text, '맞습니다.');
+  for (const t of ['busy', 't1', 't499']) assert.equal((await b.run({ threadTs: t })).text, `${MATE} 맞습니다.`, t);
 });
 
 test('bots, apps, people not on the list and a teammate not calling this bot do not count as asking', async () => {

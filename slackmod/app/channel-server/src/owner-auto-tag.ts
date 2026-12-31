@@ -10,8 +10,9 @@
  * a mention the text already has (one inside code does not count: Slack notifies nobody) · a top-level channel post ·
  * a DM with another person · a thread none of these people asked in. Posts of bots and apps are nobody's question.
  *
- * Who asked is read from the thread, page by page, for each answer. When that fails or takes over `timeoutMs`, it is the
- * people whose posts this bridge handed to the session since it started (`received`), and `note` says so.
+ * Who asked is read from the thread, page by page, for each answer, plus the people whose posts this bridge handed to the
+ * session since it started (`received` · Slack may not return the newest post yet). When the lookup fails or takes over
+ * `timeoutMs`, it is the latter alone, and `note` says so; they are kept for THREADS_KEPT threads.
  * `replies` must come from a client of its own that fails at once on a rate limit (a 429 holds every call of the client
  * it hit, the reply itself included).
  *
@@ -46,11 +47,10 @@ export function createOwnerTagger(opts: { ownerId: string; guestIds?: string; se
   function received(channel: string, ts: string, m: SlackMessage): void {
     if (!m.user || m.bot_id || m.app_id) return;
     const key = `${channel}:${ts}`;
-    if (!handedOver.has(key) && handedOver.size >= THREADS_KEPT) {
-      const [oldest] = handedOver.keys();
-      handedOver.delete(oldest!);
-    }
-    handedOver.set(key, (handedOver.get(key) ?? new Set()).add(m.user));
+    const people = handedOver.get(key) ?? new Set();
+    handedOver.delete(key); // set again below: the threads nobody asked in for longest stay at the front
+    handedOver.set(key, people.add(m.user));
+    if (handedOver.size > THREADS_KEPT) handedOver.delete(handedOver.keys().next().value!);
   }
 
   /** The same from the thread itself: a guest's post counts only when it calls this bot, as at the bridge's sender gate. */
@@ -70,21 +70,17 @@ export function createOwnerTagger(opts: { ownerId: string; guestIds?: string; se
   }
 
   async function whoAsked(channel: string, ts: string): Promise<string[]> {
+    const key = `${channel}:${ts}`;
     let timer: NodeJS.Timeout | undefined;
     let late = false;
-    try {
-      return [...await Promise.race([
-        readThread(channel, ts, () => late),
-        new Promise<never>((_, reject) => { timer = setTimeout(() => { late = true; reject(new Error('timeout')); }, opts.timeoutMs ?? 3000); }),
-      ])];
-    } catch (err) {
-      const key = `${channel}:${ts}`;
-      const known = [...(handedOver.get(key) ?? [])];
-      opts.note?.(`owner tag: thread ${key} not read (${err instanceof Error ? err.message : String(err)}) — ${known.length ? 'tagged by the posts handed over since the bridge started' : 'left as it is'}`);
-      return known;
-    } finally {
-      clearTimeout(timer);
-    }
+    const read = await Promise.race([
+      readThread(channel, ts, () => late),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => { late = true; reject(new Error('timeout')); }, opts.timeoutMs ?? 3000); }),
+    ]).catch((err) => {
+      opts.note?.(`owner tag: thread ${key} not read (${err instanceof Error ? err.message : String(err)}) — ${handedOver.has(key) ? 'tagged by the posts handed over since the bridge started' : 'left as it is'}`);
+      return [];
+    }).finally(() => clearTimeout(timer));
+    return [...new Set([...read, ...(handedOver.get(key) ?? [])])];
   }
 
   const tagAnswer = async (a: { text: string; channel: string; threadTs?: string; isDm: boolean; isOwnerDm: boolean }): Promise<{ text: string; channelToo: boolean }> => {
