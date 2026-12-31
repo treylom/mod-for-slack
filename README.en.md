@@ -124,7 +124,9 @@ What the wizard asks, how to start the bots again, the web board, and what to do
 
 ### Update to a new version
 
-If you already use mod-for-slack, run these four lines in order, in the `mod-for-slack` folder you first downloaded.
+An update turns your bots off and on once. That interrupts any work in progress, so pick a time when the work you handed over is done.
+
+In the `mod-for-slack` folder you first downloaded, run these four lines one at a time, in order. If a line shows an error, do not go on to the next one: fix it as the screen says, then run that line again.
 
 ```bash
 git pull
@@ -133,12 +135,19 @@ slackmod stop all
 slackmod start all
 ```
 
-This installs the new version only. Your settings, your Slack tokens and what you wrote in the bot folders stay as they are. Stopping a bot also interrupts any work in progress, so do this while the bots are idle.
+When you are done, run `slackmod status` and check that every bot is on («켜짐»). If `slackmod start all` stopped, the screen says why. For example, if it says a Slack token is missing, add it with `slackmod set-token <bot name>` and run `slackmod start all` again.
+
+This installs the new version only. Your settings, your Slack tokens and what you wrote in the bot folders stay as they are.
 
 **Do not use `bash install.sh` to update.** It starts the setup wizard from the beginning, and depending on your answers the settings you were using (Slack channel and user IDs, the wiki folder, your other bots and more) can be erased. If you already did that and your bots no longer receive Slack messages, or a bot is missing from the list, bring the settings back like this.
 
 - **If you have not installed again since** — preview what will be restored with `slackmod undo`, apply it with `slackmod undo --yes`, then run the four lines above.
-- **If you have installed again since, or `undo` stops** — `~/.slackmod/backup/` holds earlier copies of the files each install changed, in folders named by date and time (for example `20261231-103000`). Starting from the newest folder, open `.slackmod/config.json`; skip a folder that does not have it. Copy the first file that has both your old channel ID and the names of the bots you were using over `~/.slackmod/config.json`, then run the four lines above. That file holds all the settings from before.
+- **If you have installed again since, or `undo` stops** — find the settings from before in `~/.slackmod/backup/` and copy them back. It holds earlier copies of the files each install changed, in folders named by date and time (for example `20261231-103000`).
+  1. Keep the current settings first: `cp ~/.slackmod/config.json ~/.slackmod/config.json.before-restore`
+  2. Starting from the newest folder, open `.slackmod/config.json` and look for the first file that has **everything** you were using: the channel ID (`channel_id`) · the names of all your bots (`bots`) · the wiki folder (`wiki`) · each bot's work folders (`projects`) and effort (`effort`) · the sub-session router (`router`). You can ignore what you did not use, and skip a folder that does not have this file. A newer copy may hold only part of it, so if anything is missing, go on to the next folder.
+  3. Copy that file over `~/.slackmod/config.json`, then run the four lines above.
+
+  If no file has everything, or you are not sure it is the right one, do not overwrite: ask in an [issue](https://github.com/treylom/mod-for-slack/issues) (do not paste the settings file there). If you copied the wrong one, go back with `cp ~/.slackmod/config.json.before-restore ~/.slackmod/config.json` and run the four lines again.
 
 ## First use
 
