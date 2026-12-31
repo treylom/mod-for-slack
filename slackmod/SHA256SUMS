@@ -1,4 +1,4 @@
-00d7cb7f9f98bb9dc39d81530edbd9ffddca83aa2b2e878382f423acb37b1fb7  ./MANIFEST.txt
+548b159fd9cd38bfc3af62b3a4ae4a2eb3fb7eff9eda01530c5ce6a93f86835b  ./MANIFEST.txt
 7245445a0eef5070f41ae49aa9acea14cbf3cc28f66295eca3f05c0f934634ae  ./README.md
 cb8d72748f8f02c3c338f3634501d7fd38a2586048226a908b0b9f13dd3ad5c1  ./app/channel-server/.env.example
 f503f2a95a85589232bf9649f9520bd6a2df43fdd03d28c0627fd8ce5f684d48  ./app/channel-server/BRIDGE-SOURCE.txt
