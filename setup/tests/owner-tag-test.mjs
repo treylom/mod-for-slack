@@ -84,20 +84,15 @@ test('a teammate who asks is tagged like the owner, and the owner too in a threa
   const says = (text) => ({ text, channelToo: true });
   assert.deepEqual(await run1([mate]), says(`${MATE} 맞습니다.`));
   assert.deepEqual(await run1([typed, mate]), says(`${TAG} ${MATE} 맞습니다.`), 'both asked');
-  assert.deepEqual(await run1([typed, mine, mate]), says(`${MATE} ${TAG} 맞습니다.`), 'the teammate asked, the owner follows the thread');
-  assert.deepEqual(await run1([mate, mine, typed]), says(`${TAG} 맞습니다.`), 'the teammate had their answer');
+  assert.deepEqual(await run1([typed, mine, mate]), says(`${TAG} ${MATE} 맞습니다.`), 'the bot\'s own posts in between change nothing');
+  assert.deepEqual(await run1([mate, mine, typed, mine]), says(`${MATE} ${TAG} 맞습니다.`));
   assert.deepEqual(await run1([mate, { ...mate, user: 'U0GUEST02' }]), says(`${MATE} <@U0GUEST02> 맞습니다.`), 'several at once');
-  assert.deepEqual(await run1([typed, mate, mine]), says(`${TAG} ${MATE} 맞습니다.`), 'the second post of one answer');
   assert.deepEqual(await run1([mate], { text: '- 하나' }), says(`${MATE}\n- 하나`));
 });
 
-test('the posts handed over add to the thread only while they wait for an answer', async () => {
-  const messages = [mate, mine]; // `mine` = a status line posted by another way
-  const b = await tagger(messages);
+test('a thread that was read decides alone: the posts handed over are for when it cannot be', async () => {
+  const b = await tagger([typed]);
   b.received('C1', T, mate);
-  b.received('C1', T, { ...mate, user: 'U0GUEST02' });
-  assert.equal((await b.run()).text, `${MATE} <@U0GUEST02> 맞습니다.`, 'both still wait');
-  messages.push(mine, typed); // answered; then the owner writes, the session is not called
   assert.equal((await b.run()).text, `${TAG} 맞습니다.`);
 });
 
@@ -125,12 +120,10 @@ test('a lookup that fails: the posts this bridge handed over in that thread deci
     b.received('C1', T, mate);
     assert.deepEqual(await b.run(), { text: `${MATE} 맞습니다.`, channelToo: true }, `${why}: a teammate asked`);
     b.received('C1', T, typed);
-    assert.deepEqual(await b.run(), { text: `${TAG} 맞습니다.`, channelToo: true }, `${why}: then the owner`);
-    b.received('C1', T, mate);
-    assert.deepEqual(await b.run(), { text: `${MATE} ${TAG} 맞습니다.`, channelToo: true }, `${why}: the teammate again`);
+    assert.deepEqual(await b.run(), { text: `${MATE} ${TAG} 맞습니다.`, channelToo: true }, `${why}: then the owner`);
     assert.deepEqual(await b.run({ threadTs: '100.9' }), asIs, `${why}: another thread`);
     assert.deepEqual(await b.run({ channel: 'C2' }), asIs, `${why}: another channel`);
-    assert.equal(lines.length, 6);
+    assert.equal(lines.length, 5);
     for (const l of lines) assert.match(l, new RegExp(`not read \\(${why}\\) — (tagged by|left as it is)`));
   }
 });
@@ -151,7 +144,7 @@ test('a long thread is read to its end, every time', async () => {
   const b = await tagger([], { replies });
   assert.equal((await b.run()).text, `${TAG} 맞습니다.`);
   last = [mine, mate];
-  assert.equal((await b.run()).text, `${MATE} ${TAG} 맞습니다.`);
+  assert.equal((await b.run()).text, `${TAG} ${MATE} 맞습니다.`);
   assert.deepEqual(asked, [undefined, 'p2', undefined, 'p2']);
 });
 
@@ -183,7 +176,7 @@ const serverJs = readFileSync(join(DIST, 'server.js'), 'utf8');
 const START = 'async function handleReply(';
 const replyJs = START + serverJs.split(START)[1]?.split('async function handleReact(')[0];
 
-async function bridge({ ownerDmAlways = true, tagOwner } = {}) {
+async function bridge({ ownerDmAlways = true, tagOwner, posted = () => ({ ok: true, firstTs: '222.2', sent: 1, total: 1 }) } = {}) {
   const { resolveReplyThreading } = await load('dm-thread.js');
   const calls = { posts: [], copies: [], acks: [], updates: [] };
   const env = {
@@ -191,7 +184,7 @@ async function bridge({ ownerDmAlways = true, tagOwner } = {}) {
     sendAck: (_s, id, ok, err) => calls.acks.push([id, ok, err]), channelKindByChannel: new Map([['D_OWNER', 'im'], ['D_OTHER', 'im'], ['C_HOME', 'other']]),
     imInboundThreadTsSet: new Set([T]), isRealDmMessage: async () => false, rememberImInboundThreadTs: () => {}, resolveReplyThreading, dmReplyBroadcast: false,
     dmSelfLink: false, workspaceUrl: '', dmLinkReadWeb: {}, standInLine: async () => '', pointAtSelf: async () => true, SLACK_CHUNK_LIMIT: 3500, DM_SELF_LINK_RESERVE: 300,
-    postChunked: async (_web, args) => { calls.posts.push(args); return { ok: true, firstTs: '222.2', sent: 1, total: 1 }; }, web: {},
+    postChunked: async (_web, args) => { calls.posts.push(args); return posted(); }, web: {},
     copyToOwnerDm: async (a) => calls.copies.push(a), pickInboundDoneKey: () => undefined, newestPendingKeyByChannel: new Map(), markInboundDone: async () => {}, log: () => {},
     ownerDmChannels: new Set(['D_OWNER']), ownerDmAlways, tagOwner: tagOwner ?? (async (a) => ({ text: `${TAG} ${a.text}`, channelToo: !a.isDm })),
   };
@@ -208,6 +201,28 @@ test('server.js: a channel thread reply for the owner is posted tagged and shown
   assert.equal(b.calls.copies[0].text, '맞습니다', 'the DM copy looks at what the session wrote, not at the tag added here');
   await b.send({ channel: 'C_HOME', thread_ts: T, text: `${TAG} 직접 부름` });
   assert.equal(b.calls.copies[1].text, `${TAG} 직접 부름`);
+});
+
+test('server.js: a reply that did not go out, or only in part, loses nobody: somebody else asks, the retry is for both', async () => {
+  const { createOwnerTagger } = await load('owner-auto-tag.js');
+  for (const readable of [true, false]) {
+    for (const failed of [{ ok: false, error: 'x', sent: 0, total: 1 }, { ok: false, error: 'x', sent: 1, total: 2 }]) {
+      const thread = [];
+      const tagOwner = createOwnerTagger({ ownerId: OWNER, guestIds: 'U0GUEST01,U0GUEST02', selfId: () => SELF, on: true, replies: async () => readable ? { ok: true, messages: thread } : { ok: false, error: 'missing_scope' } });
+      const ask = (m) => { thread.push(m); tagOwner.received('C_HOME', T, m); };
+      let result = failed;
+      const b = await bridge({ tagOwner, posted: () => result });
+      ask(mate);
+      await b.send({ channel: 'C_HOME', thread_ts: T });
+      assert.equal(b.calls.acks.at(-1)[1], false);
+      if (failed.sent) thread.push(mine);
+      ask({ ...mate, user: 'U0GUEST02' });
+      result = { ok: true, firstTs: '222.2', sent: 1, total: 1 };
+      await b.send({ channel: 'C_HOME', thread_ts: T });
+      assert.deepEqual(b.calls.posts.map((p) => p.text), [`${MATE} 맞습니다`, `${MATE} <@U0GUEST02> 맞습니다`], `readable ${readable}, sent ${failed.sent}`);
+      assert.deepEqual(b.calls.posts.map((p) => p.reply_broadcast), [true, true]);
+    }
+  }
 });
 
 test('server.js: an owner DM thread reply is tagged and shown in the DM; another person\'s DM is not touched', async () => {

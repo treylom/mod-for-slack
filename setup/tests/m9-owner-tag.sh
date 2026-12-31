@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# m9-owner-tag.sh — tags on answers (12-28): the bridge tags whoever asked (channel threads: the owner or a listed guest, and the owner
-# wherever they wrote · the owner's DM) and shows a threaded answer in the channel / DM too · one switch = config «owner_tag» (default on).
+# m9-owner-tag.sh — tags on answers (12-28): the bridge tags everybody who has asked in the channel thread (the owner · listed guests), or the
+# owner in their DM, and shows a threaded answer in the channel / DM too · one switch = config «owner_tag» (default on).
 #   ① config: owner_tag false → SLACK_OWNER_AUTO_TAG=0 in the bridge .env (and no tag in the harness) · true → the line is taken away ·
 #      absent → the .env is not touched · a value that is not true/false is refused
 #   ② the .env file itself: off, then on again — the token lines stay

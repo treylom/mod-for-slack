@@ -32,8 +32,8 @@ Optional keys written by hand in config.json (a config without them behaves exac
   slack.channel_ids           [C…|"*"]   more channels for the bridge; «*» (once, never first) = every channel the bot is invited to
   children_open               "…"        the opening line the bot leaves in a thread it opened a child session in (1~80 characters · one line ·
                                          no «» · default «하위 세션이 맡았어요»; only contract.md line 9 changes, contract-solo.md never)
-  owner_tag                   true|false     answers start with the mention of whoever asked (channel threads: the owner or a guest, and the owner
-                                         wherever they wrote · the owner's DM) and a threaded one is also shown in the channel / DM itself (default on · false also
+  owner_tag                   true|false     answers start with the mention of everybody who has asked in that channel thread (the owner · guests), or of
+                                         the owner in their DM, and a threaded one is also shown in the channel / DM itself (default on · false also
                                          writes SLACK_OWNER_AUTO_TAG=0 into the bridge .env · no slack.owner_user_id = nothing happens)
   bots[].extra_channels       ["server:x"|"plugin:x@y"]   more development channels the bot window loads (after server:slack-channel)
   bots[].effort               low|medium|high|xhigh|max   «생각 깊이» → launch.sh SM_EFFORT (the bot window's --effort) · absent = account default
@@ -332,7 +332,7 @@ def problems(cfg):
         if why:
             out.append('children_open: ' + why + ' («하위 세션 쓰기» 켬일 때 스레드에 남기는 여는 말)')
     if 'owner_tag' in cfg and not isinstance(cfg['owner_tag'], bool):
-        out.append('owner_tag: true or false (the tag at the start of answers: whoever asked in a channel thread, the owner in their DM)')
+        out.append('owner_tag: true or false (the tags at the start of answers: everybody who has asked in the channel thread, the owner in their DM)')
     c = cfg.get('child') or {}
     if not isinstance(c.get('model'), str) or not MODEL.fullmatch(c.get('model', '')):
         out.append('child.model: a model name like sonnet')
