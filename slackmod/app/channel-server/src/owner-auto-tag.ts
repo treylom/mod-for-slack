@@ -12,7 +12,7 @@
  * and apps are nobody's question.
  *
  * Who asked comes from the thread, read page by page for each answer, and from the posts this bridge handed to the
- * session (`received`). When the lookup fails or takes over `timeoutMs`, those posts alone decide, and `note` says so.
+ * session (`received`) that are not answered yet. When the lookup fails or takes over `timeoutMs`, those posts alone decide, and `note` says so.
  * `replies` must come from a client of its own that fails at once on a rate limit (a 429 holds every call of the client
  * it hit, the reply itself included).
  *
@@ -104,7 +104,9 @@ export function createOwnerTagger(opts: { ownerId: string; guestIds?: string; se
       clearTimeout(timer);
     }
     const known = handedOver.get(key);
-    const people = new Set([...(read?.people ?? []), ...(known?.people ?? [])]);
+    // Thread read: only the posts still waiting for an answer are added — a status line the bot posted by another way
+    // looks like the answer in the thread. Not read: they are all there is.
+    const people = new Set([...(read?.people ?? []), ...(known && !(read && known.answered) ? known.people : [])]);
     if (read?.ownerWrote || known?.ownerWrote) people.add(opts.ownerId);
     return [...people];
   }

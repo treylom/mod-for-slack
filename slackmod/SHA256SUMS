@@ -1,7 +1,7 @@
-ef553ea1e1704d0cc2959b8e2d7f8376bd0b1b00740dcf94a6ea1c7d7d38650b  ./MANIFEST.txt
+8bbda27647de94aac51d3deaaa6e1e3caae347c35d23edc6c7ab9fe876578bb0  ./MANIFEST.txt
 f425c29102faecc12c884aca28cea338f572dacb74f83da67067e50a02982ba9  ./README.md
 e386292a56098b165a119f409ccbcb48dcbc96db45d56aa93a6ada81b9348074  ./app/channel-server/.env.example
-04cdf733674a6270cf67786e63e4482f0bb0a947d030aff402f29276ad89ec2d  ./app/channel-server/BRIDGE-SOURCE.txt
+147137837f7e68311945a14e48dcbce69c9dd97b86ef04fa9ebce99069c95283  ./app/channel-server/BRIDGE-SOURCE.txt
 ddc903a46fb6a20493fe8b50111ccbb8f16da56a0895f94ed9d21c207af7d64d  ./app/channel-server/LICENSE
 a6f6cf1ebfb13d24503b4d05abb59e7051124528bf37e9025b3ab4f9b2e07a7c  ./app/channel-server/dist/approval-button-bots.js
 9d5327431cb92c596bd86bf6e4bf4d244c597d0b4de3114c936f0aee7e5fc7d3  ./app/channel-server/dist/approval-button-receipt.js
@@ -14,7 +14,7 @@ b0c7b0d3064e3c6aa5cd11cf4ac6d4ff98c5a0b1e418a7589d565be061d6850d  ./app/channel-
 72b04be82f65a1870874fc3411065ce8284457b6c19b468c4bf2bb0a99d2f1ac  ./app/channel-server/dist/line-reader.js
 eac95afa441284b980f3509bbcc7f63b8633a9a78a859a2aa2e54439b5597963  ./app/channel-server/dist/mcp.js
 28ab94ec24b47d29fefb04087f551444170dee020b2e5152ff0f0d1fbf27c8b8  ./app/channel-server/dist/no-mention-notice.js
-7f55ef2e3895adf54a80b043552b0a1440dbba4f6eb88156521233966a0f1dd3  ./app/channel-server/dist/owner-auto-tag.js
+085d2140b214abb3c0b09083cd5bb5c386c6394916ebaa02e01a171bb5f05f46  ./app/channel-server/dist/owner-auto-tag.js
 da136897eaae4639658429fc74a9f93feb91031ef948f0a3fcb60130db412c4f  ./app/channel-server/dist/owner-tag-copy.js
 4d1b34bc86042667079485bc82bb5bcd51548a300ffe590862c73ee1804d16a2  ./app/channel-server/dist/peercred.js
 65bb6cf630b38adcb18338c4af1937c1f5bbf5ecd2f054255860a873a943e2fa  ./app/channel-server/dist/pending-key.js
@@ -35,7 +35,7 @@ f75490b05f2853b40f9dec05068c87487fc05bfe502d60abce18eddb756c348f  ./app/channel-
 298af1b92b9f631909b3f1dcc41c64dcaeb7691318010929cd83475b9dde4669  ./app/channel-server/src/line-reader.ts
 3e692f4bde1d571285c3f666f5a26399ea60082480d422c3fdce0434a23be04b  ./app/channel-server/src/mcp.ts
 461963848283bcb17e9d0bb07b4cb7aa163a4b5636ddab02e873764b9d075660  ./app/channel-server/src/no-mention-notice.ts
-b8bf07abb143d09ad80f5bb52e7de0f403874b8e9f8fc345fbb4f84d61f5333c  ./app/channel-server/src/owner-auto-tag.ts
+61e00d40c84dab70a3230b2a2c5f5bce9975024560deda50cf7da27187fcf9e3  ./app/channel-server/src/owner-auto-tag.ts
 d71d0685958d7d2652f38add78c9cfec930cdb1357f5530b13f1e54a2b32b165  ./app/channel-server/src/owner-tag-copy.ts
 0e7f17fdec3e5be292cedbf2482d1e4eb423464e6df8ab5f9e3e62b386a98953  ./app/channel-server/src/peercred.ts
 4ea3dd0ec8edf8a30879364d8fdc0ad3c495041333acfe55e71b03c947aa9710  ./app/channel-server/src/pending-key.ts

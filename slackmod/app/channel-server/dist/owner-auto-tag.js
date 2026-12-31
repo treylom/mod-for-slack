@@ -82,7 +82,9 @@ export function createOwnerTagger(opts) {
             clearTimeout(timer);
         }
         const known = handedOver.get(key);
-        const people = new Set([...(read?.people ?? []), ...(known?.people ?? [])]);
+        // Thread read: only the posts still waiting for an answer are added — a status line the bot posted by another way
+        // looks like the answer in the thread. Not read: they are all there is.
+        const people = new Set([...(read?.people ?? []), ...(known && !(read && known.answered) ? known.people : [])]);
         if (read?.ownerWrote || known?.ownerWrote)
             people.add(opts.ownerId);
         return [...people];

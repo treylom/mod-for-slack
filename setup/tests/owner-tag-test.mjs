@@ -91,6 +91,16 @@ test('a teammate who asks is tagged like the owner, and the owner too in a threa
   assert.deepEqual(await run1([mate], { text: '- 하나' }), says(`${MATE}\n- 하나`));
 });
 
+test('the posts handed over add to the thread only while they wait for an answer', async () => {
+  const messages = [mate, mine]; // `mine` = a status line posted by another way
+  const b = await tagger(messages);
+  b.received('C1', T, mate);
+  b.received('C1', T, { ...mate, user: 'U0GUEST02' });
+  assert.equal((await b.run()).text, `${MATE} <@U0GUEST02> 맞습니다.`, 'both still wait');
+  messages.push(mine, typed); // answered; then the owner writes, the session is not called
+  assert.equal((await b.run()).text, `${TAG} 맞습니다.`);
+});
+
 test('bots, apps, people not on the list and a teammate not calling this bot do not count as asking', async () => {
   const nobody = [bot, { user: 'USLACKBOT' }, { bot_id: 'B9' }, { ...mate, user: 'U0OTHER01' }, { ...mate, text: '우리끼리' }, { ...mate, app_id: 'A1' }];
   assert.deepEqual(await run1(nobody), { text: '맞습니다.', channelToo: false });
