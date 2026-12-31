@@ -141,7 +141,7 @@ Running `slackmod start` on a bot that is already up reads the arguments of the 
 
 ## Config
 
-One config file = `~/.slackmod/config.json` (example: `slackmod/config.example.json`). After editing it, run `bash install.sh` again and each bot's files are written again.
+One config file = `~/.slackmod/config.json` (example: `slackmod/config.example.json`). After editing it, run `bash slackmod/install.sh` and each bot's files are written again. Do not use the `install.sh` at the top of the repository for this: it starts the setup wizard from the beginning.
 
 - Required: `schema` · `slack` (channel · owner) · `bots` (1–4) · `aliases` · `permission` · `child` (sub-session model · thinking depth · free disk/memory thresholds).
 - Optional: `mode` · `wiki` · `memory_setup` · `browser` · `help_skill` · `children` · `children_open` · `owner_tag` · `window_backend` · `router` — their meanings are in the description at the top of `slackmod/lib/slackmod_config.py`.
@@ -176,7 +176,7 @@ To redo just one section: call it in Claude Code like `/mods-setup:setup --secti
   - Why everyone, every time: the bridge cannot tell whose question a message answers. To answer one person only, the bot starts the message with that person's `@name`.
   - No tag is added to: a channel message that starts by tagging someone (a threaded reply that starts with the owner's or a guest's tag is still shown in the channel) · top-level channel messages · other people's DMs · threads where neither the owner nor a guest asked. Somebody already tagged further on in the text is not tagged again.
   - To see who asked, the bridge reads the thread from Slack for each answer and adds the people whose messages it has passed to the bot from that thread since startup. If reading fails or takes longer than 3 seconds, it tags only those people and logs one line in `server.log`. It keeps this record for up to 500 threads; beyond that, it drops the thread that has gone longest without a new question. If there is no saved record either, the answer goes out without a tag. Without the app scopes `channels:history` and `groups:history` it can never read the thread (the bundled `slack-app-manifest.json` has both).
-  - Off: add `"owner_tag": false` to the config, run `bash install.sh` again and restart the bots (this writes `SLACK_OWNER_AUTO_TAG=0` into the bot's `slack/.env`). To turn it back on, change it to `true` and do the same.
+  - Off: add `"owner_tag": false` to the config, run `bash slackmod/install.sh` and restart the bots (this writes `SLACK_OWNER_AUTO_TAG=0` into the bot's `slack/.env`). To turn it back on, change it to `true` and do the same.
   - To keep the tag but leave answers in the owner's DM in their thread only, put `SLACK_DM_REPLY_BROADCAST=0` in the bot's `slack/.env` and restart the bot.
 - **Bot to bot** — bots can talk to each other in threads. Fill in both bot IDs in `bots[].slack_bot_user_id` and they allow each other; a message written by a bot reaches the other bot only when it calls that bot with `@name` (a mention). DMs between bots do not work. More Slack-side settings are in «Slack 앱 확인» in the bundle's `slackmod/README.md` (Korean).
 
@@ -207,7 +207,7 @@ The board shows the bots and the project rooms on one page in this computer's br
 - **Bot rules** — put md files in the bot work folder's `.claude/rules/` (the installer writes `slackmod-projects.md` · `slackmod-memory.md` again on each run). The repository's `rules/` holds three reference sets.
 - **Skills** — the bot work folder's `.claude/skills/<name>/SKILL.md` or your user folder `~/.claude/skills/`. This is Claude Code's normal skill mechanism.
 - **Other channels** — list them in the bot's `extra_channels` and they load after the Slack channel server.
-- **The gate** — edit `slackmod/hooks/pass.sh`, then run `bash install.sh` again to record the new checksum. Editing only the installed copy breaks the checksum and tool calls are refused (the health check names it).
+- **The gate** — edit `slackmod/hooks/pass.sh`, then run `bash slackmod/install.sh` to record the new checksum. Editing only the installed copy breaks the checksum and tool calls are refused (the health check names it).
 - **Redo a wizard section** — `/mods-setup:setup --section <section>` or `bash install.sh --section <section>`. Sections = `mux` · `slack` · `wiki` · `mcp` · `codex` · `doctor` · `browser` · `memory` · `children` · `router` · `bots`.
 - **Change the mod itself** — edit `slackmod/app/mods-harness/src/`, check with `claude plugin validate slackmod/app/mods-harness`, and restart the bot.
 
@@ -229,7 +229,7 @@ The bundle is tested against one Claude Code version (`slackmod/app/mods-harness
 
 ## If you already use a Telegram or Discord channel plugin
 
-If you turned on Claude Code's official channel plugins (Telegram · Discord · iMessage · fakechat) for your whole account, that plugin also starts when a mod-for-slack bot starts and competes for the same token as your existing bot (Telegram drops the existing connection). Row [8] of the health-check table names those bots and plugins. If a bot uses that channel on purpose, put it in that bot's `extra_channels` in the settings (`~/.slackmod/config.json`) and run `install.sh` again (then [8] stops counting it). Otherwise switch it off as shown, in that bot folder's `.claude/settings.local.json` — that switches it off for every Claude window opened in that folder, so if you share the bot folder with other work windows, it is off there too.
+If you turned on Claude Code's official channel plugins (Telegram · Discord · iMessage · fakechat) for your whole account, that plugin also starts when a mod-for-slack bot starts and competes for the same token as your existing bot (Telegram drops the existing connection). Row [8] of the health-check table names those bots and plugins. If a bot uses that channel on purpose, put it in that bot's `extra_channels` in the settings (`~/.slackmod/config.json`) and run `bash slackmod/install.sh` (then [8] stops counting it). Otherwise switch it off as shown, in that bot folder's `.claude/settings.local.json` — that switches it off for every Claude window opened in that folder, so if you share the bot folder with other work windows, it is off there too.
 
 ## Good to know (preview release)
 

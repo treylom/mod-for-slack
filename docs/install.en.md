@@ -128,7 +128,7 @@ The bots do not start by themselves (no auto-start is installed). If you restart
 
 ## Plugin auto-update (recommended)
 
-If you added the companion plugins, we recommend turning auto-update on. How to add them and turn it on is in [«Public repositories that go well with it» in the README](../README.en.md#public-repositories-that-go-well-with-it). Bot windows keep the Claude Code program on its fixed version and update the plugins of marketplaces that have auto-update on. mod-for-slack itself is not updated this way: get the new version and run `bash install.sh` again.
+If you added the companion plugins, we recommend turning auto-update on. How to add them and turn it on is in [«Public repositories that go well with it» in the README](../README.en.md#public-repositories-that-go-well-with-it). Bot windows keep the Claude Code program on its fixed version and update the plugins of marketplaces that have auto-update on. mod-for-slack itself is not updated this way: run the four lines in [«Update to a new version» in the README](../README.en.md#update-to-a-new-version).
 
 ## Turn on the web board (optional)
 

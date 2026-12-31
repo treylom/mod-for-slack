@@ -122,6 +122,24 @@ No Slack app yet? See [Create the Slack app and get its tokens](docs/slack-app.e
 
 What the wizard asks, how to start the bots again, the web board, and what to do when something goes wrong are in the [install guide](docs/install.en.md).
 
+### Update to a new version
+
+If you already use mod-for-slack, run these four lines in order, in the `mod-for-slack` folder you first downloaded.
+
+```bash
+git pull
+bash slackmod/install.sh
+slackmod stop all
+slackmod start all
+```
+
+This installs the new version only. Your settings, your Slack tokens and what you wrote in the bot folders stay as they are. Stopping a bot also interrupts any work in progress, so do this while the bots are idle.
+
+**Do not use `bash install.sh` to update.** It starts the setup wizard from the beginning, and depending on your answers your Slack settings can be erased. If you already did that and your bots no longer receive Slack messages, bring the settings back like this.
+
+- **If you have not installed again since** — preview what will be restored with `slackmod undo`, apply it with `slackmod undo --yes`, then run the four lines above.
+- **If you have installed again since, or `undo` stops** — in `~/.slackmod/config.json`, under `slack`, set `enabled` to `true` and fill in `channel_id` (the channel ID), `owner_user_id` (your user ID) and `guests` (your teammates' IDs) again, then run the four lines above. Your previous settings are still saved in `~/.slackmod/backup/<time>/.slackmod/config.json`, so you can copy them from there.
+
 ## First use
 
 1. Start the bots: `slackmod start all` in the terminal (skip this if the setup wizard already started them at the end). Check with `slackmod status` — each bot should show «켜짐» (on). A bot started for the first time shows confirmation screens in its window and waits. Go in with `slackmod attach <bot>`, arrow down to "Yes" and press Enter (plain Enter turns the bot off). Details: [«First check» in the install guide](docs/install.en.md#first-check).
@@ -130,7 +148,7 @@ What the wizard asks, how to start the bots again, the web board, and what to do
 4. To see what a bot is doing, run `slackmod attach <bot>` in the terminal — the bot's screen opens (in tmux, to leave: press Ctrl+b, release, then d). The status board beside it shows whether the bot and its sub-sessions are working, idle or waiting.
 5. Not sure what to ask for? Ask the bot «what should I use?» — it picks only from the features this bot really has.
 
-**You get a notification when a bot answers you (on by default).** If you entered your Slack user ID during setup, every answer a bot gives in a thread starts with the `@name` of everyone who has asked the bot something in that thread, so Slack notifies them. That means you and any teammate you registered as a guest during setup. An answer in a thread also shows up in the channel itself (or in the DM itself, in your DM), so nobody has to open threads one by one. When the bot starts a message by calling another bot or a certain person, nothing is added. You are notified each time a bot writes to you. For example, if you hand over work in five threads a day and the bot writes three times in each (a start note, an update, and the result), that is about fifteen notifications a day. To turn it off, add `"owner_tag": false` to `~/.slackmod/config.json`, run `bash install.sh` again, then restart the bots (`slackmod stop all` → `slackmod start all`).
+**You get a notification when a bot answers you (on by default).** If you entered your Slack user ID during setup, every answer a bot gives in a thread starts with the `@name` of everyone who has asked the bot something in that thread, so Slack notifies them. That means you and any teammate you registered as a guest during setup. An answer in a thread also shows up in the channel itself (or in the DM itself, in your DM), so nobody has to open threads one by one. When the bot starts a message by calling another bot or a certain person, nothing is added. You are notified each time a bot writes to you. For example, if you hand over work in five threads a day and the bot writes three times in each (a start note, an update, and the result), that is about fifteen notifications a day. To turn it off, add `"owner_tag": false` to `~/.slackmod/config.json`, run `bash slackmod/install.sh` in the folder you downloaded, then restart the bots (`slackmod stop all` → `slackmod start all`).
 
 After you restart the computer, the bots do not start by themselves. Run `slackmod start all --attach` once in the terminal. It starts the bots and opens one new terminal window for each bot nobody is looking at (macOS Terminal · iTerm2 · Windows Terminal · x-terminal-emulator on Linux). Inside tmux, cmux or herdr, over SSH, or in any other terminal, it opens nothing and shows the line to type. To reopen only the windows, run `slackmod attach all`. If a bot that is already running differs from the current settings, you see «★ 지금 설정과 다릅니다» (differs from the current settings) and how to start it again. We have confirmed a real new window only with the macOS Terminal app.
 
@@ -138,7 +156,7 @@ If you turn on the web board (optional), you can see the bots and how far each p
 
 ### Skipping permission checks
 
-By default the bots run with permission checks skipped. That means a bot does not ask a person before it edits a file or runs a command. To change this, edit the `permission` value in `~/.slackmod/config.json`. The default is `skip`; with `ask`, Claude Code asks as it normally does. After editing, run `bash install.sh` again, then turn the bots off and on (`slackmod stop all` → `slackmod start all`). Sub-sessions, the new windows opened for each thread, always skip permission checks, whatever this value is.
+By default the bots run with permission checks skipped. That means a bot does not ask a person before it edits a file or runs a command. To change this, edit the `permission` value in `~/.slackmod/config.json`. The default is `skip`; with `ask`, Claude Code asks as it normally does. After editing, run `bash slackmod/install.sh` in the folder you downloaded, then turn the bots off and on (`slackmod stop all` → `slackmod start all`). Sub-sessions, the new windows opened for each thread, always skip permission checks, whatever this value is.
 
 ### Public repositories that go well with it
 

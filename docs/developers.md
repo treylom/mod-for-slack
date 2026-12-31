@@ -141,7 +141,7 @@ herdr 안에서는 세션 대신 herdr 작업공간 하나에 탭 두 개로 엽
 
 ## 설정
 
-설정 파일 하나 = `~/.slackmod/config.json`(본보기 `slackmod/config.example.json`). 고친 뒤 `bash install.sh` 를 다시 돌리면 봇마다 파일이 다시 만들어집니다.
+설정 파일 하나 = `~/.slackmod/config.json`(본보기 `slackmod/config.example.json`). 고친 뒤 `bash slackmod/install.sh` 를 실행하면 봇마다 파일이 다시 만들어집니다. 저장소 맨 위의 `install.sh` 는 설치 마법사를 처음부터 다시 시작하니 여기에는 쓰지 않습니다.
 
 - 꼭 있는 칸: `schema` · `slack`(채널 · 주인) · `bots`(1~4개) · `aliases` · `permission` · `child`(하위 세션 모델·생각 깊이·디스크/메모리 여유 문턱).
 - 고를 수 있는 칸: `mode` · `wiki` · `memory_setup` · `browser` · `help_skill` · `children` · `children_open` · `owner_tag` · `window_backend` · `router` — 뜻은 `slackmod/lib/slackmod_config.py` 맨 위 설명에 있습니다.
@@ -176,7 +176,7 @@ herdr 안에서는 세션 대신 herdr 작업공간 하나에 탭 두 개로 엽
   - 답마다 모두 붙이는 까닭: 연결 프로그램은 봇이 누구에게 답하는지 알 수 없습니다. 한 사람에게만 답할 때는 봇이 그 사람을 `@이름`으로 부르며 시작하면 됩니다.
   - 태그를 더 붙이지 않는 글: 다른 봇이나 사람을 `@이름`으로 부르며 시작하는 채널 글(주인이나 손님을 부른 스레드 답이면 채널 화면에는 띄움) · 채널 맨 위 글 · 다른 사람 DM · 주인도 손님도 묻지 않은 스레드. 글 중간에 이미 부른 사람은 다시 부르지 않습니다.
   - 누가 물었는지는 답할 때마다 Slack 에서 그 스레드를 읽고, 연결 프로그램이 켜진 뒤 그 스레드에서 봇이 받은 글을 쓴 사람을 더해 정합니다. 3초 안에 못 읽거나 읽기에 실패하면, 봇이 받은 글을 쓴 사람의 태그만 붙이고 `server.log` 에 한 줄 남깁니다. 이 기록은 스레드 500개까지만 남기며, 넘으면 새 질문이 가장 오래 없던 스레드의 기록부터 지웁니다. 남은 기록도 없으면 태그 없이 나갑니다. 앱 권한 `channels:history` · `groups:history` 가 없으면 늘 못 읽습니다(동봉 `slack-app-manifest.json` 에는 둘 다 있음).
-  - 끄기: 설정에 `"owner_tag": false` 를 넣고 `bash install.sh` 를 다시 돌린 뒤 봇을 껐다 켭니다(봇의 `slack/.env` 에 `SLACK_OWNER_AUTO_TAG=0` 이 적힘). 다시 켜려면 `true` 로 바꾸고 같은 순서로 합니다.
+  - 끄기: 설정에 `"owner_tag": false` 를 넣고 `bash slackmod/install.sh` 를 실행한 뒤 봇을 껐다 켭니다(봇의 `slack/.env` 에 `SLACK_OWNER_AUTO_TAG=0` 이 적힘). 다시 켜려면 `true` 로 바꾸고 같은 순서로 합니다.
   - 태그는 두고 주인 DM 의 답만 스레드에 남기려면 봇의 `slack/.env` 에 `SLACK_DM_REPLY_BROADCAST=0` 을 넣고 봇을 껐다 켭니다.
 - **봇끼리** — 봇끼리 스레드에서 대화할 수 있습니다. 설정 `bots[].slack_bot_user_id` 에 두 봇 ID 를 모두 채우면 서로 허용되고, 봇이 쓴 글은 받는 봇을 `@이름`(멘션)으로 불러야 전달됩니다. 봇 사이 DM 은 안 됩니다. 자세한 Slack 쪽 설정은 묶음 안 `slackmod/README.md` 의 «Slack 앱 확인»에 있습니다.
 
@@ -207,7 +207,7 @@ herdr 안에서는 세션 대신 herdr 작업공간 하나에 탭 두 개로 엽
 - **봇 규칙** — 봇 작업 폴더의 `.claude/rules/` 에 md 파일을 둡니다(설치기가 만든 `slackmod-projects.md` · `slackmod-memory.md` 는 설치기가 다시 씁니다). 저장소의 `rules/` 는 참고용 세 묶음입니다.
 - **스킬** — 봇 작업 폴더의 `.claude/skills/<이름>/SKILL.md` 또는 사용자 폴더 `~/.claude/skills/`. Claude Code 의 보통 스킬 방식 그대로입니다.
 - **다른 채널** — 봇의 `extra_channels` 에 넣으면 Slack 채널 서버 뒤에 함께 실립니다.
-- **관문** — `slackmod/hooks/pass.sh` 를 고친 뒤 `bash install.sh` 를 다시 돌리면 새 확인 값이 기록됩니다. 설치된 사본만 고치면 확인 값이 안 맞아 도구 호출이 막힙니다(점검 표가 알려 줌).
+- **관문** — `slackmod/hooks/pass.sh` 를 고친 뒤 `bash slackmod/install.sh` 를 실행하면 새 확인 값이 기록됩니다. 설치된 사본만 고치면 확인 값이 안 맞아 도구 호출이 막힙니다(점검 표가 알려 줌).
 - **마법사 칸 다시 하기** — `/mods-setup:setup --section <칸>` 또는 `bash install.sh --section <칸>`. 칸 = `mux` · `slack` · `wiki` · `mcp` · `codex` · `doctor` · `browser` · `memory` · `children` · `router` · `bots`.
 - **mod 를 직접 고치기** — `slackmod/app/mods-harness/src/` 를 고친 뒤 `claude plugin validate slackmod/app/mods-harness` 로 확인하고 봇을 다시 켭니다.
 
@@ -229,7 +229,7 @@ MUTATE=1 bash setup/tests/run-all.sh # 검사를 하나씩 꺼 보며 시험이 
 
 ## 텔레그램·디스코드 채널 플러그인과 겹칠 때
 
-Claude Code 의 공식 채널 플러그인(텔레그램 · 디스코드 · iMessage · fakechat)을 계정 전체에서 켜 두었다면, mod-for-slack 봇이 켜질 때 그 플러그인도 같이 켜져 기존 봇과 같은 토큰을 다툽니다(텔레그램은 기존 연결이 끊깁니다). 점검 표 [8] 칸이 그런 봇과 플러그인을 알려 줍니다. 봇이 그 채널을 일부러 쓰는 것이면 설정(`~/.slackmod/config.json`)의 그 봇 `extra_channels` 에 넣고 `install.sh` 를 다시 돌리세요(그러면 [8] 이 세지 않습니다). 아니면 적힌 대로 그 봇 폴더의 `.claude/settings.local.json` 에서 끄세요 — 그 폴더에서 여는 Claude 창은 모두 꺼지므로, 봇 폴더를 다른 작업 창과 같이 쓰고 있다면 그쪽도 꺼집니다.
+Claude Code 의 공식 채널 플러그인(텔레그램 · 디스코드 · iMessage · fakechat)을 계정 전체에서 켜 두었다면, mod-for-slack 봇이 켜질 때 그 플러그인도 같이 켜져 기존 봇과 같은 토큰을 다툽니다(텔레그램은 기존 연결이 끊깁니다). 점검 표 [8] 칸이 그런 봇과 플러그인을 알려 줍니다. 봇이 그 채널을 일부러 쓰는 것이면 설정(`~/.slackmod/config.json`)의 그 봇 `extra_channels` 에 넣고 `bash slackmod/install.sh` 를 실행하세요(그러면 [8] 이 세지 않습니다). 아니면 적힌 대로 그 봇 폴더의 `.claude/settings.local.json` 에서 끄세요 — 그 폴더에서 여는 Claude 창은 모두 꺼지므로, 봇 폴더를 다른 작업 창과 같이 쓰고 있다면 그쪽도 꺼집니다.
 
 ## 알아 둘 점 (미리보기 판)
 
