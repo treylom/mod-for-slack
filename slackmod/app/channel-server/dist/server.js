@@ -332,7 +332,7 @@ function main() {
     // Slack never holds a drop, and the post's result becomes receipt 1.
     const noMentionWeb = new WebClient(env.SLACK_BOT_TOKEN, { timeout: 3000, retryConfig: { retries: 0 }, rejectRateLimitedCalls: true });
     // Owner tag lookup: on the notice client, never on the one that posts (a 429 there would hold the reply back).
-    const tagOwner = createOwnerTagger({ ownerId: env.ALLOWED_SLACK_USER_ID, on: ownerAutoTag, replies: (a) => noMentionWeb.conversations.replies(a), note: (line) => log('server', line) });
+    const tagOwner = createOwnerTagger({ ownerId: env.ALLOWED_SLACK_USER_ID, guestIds: env.ALLOWED_SLACK_GUEST_IDS, selfId: () => botUserId, on: ownerAutoTag, replies: (a) => noMentionWeb.conversations.replies(a), note: (line) => log('server', line) });
     const noMentionSender = new NoMentionSender({
         selfUserId: () => botUserId,
         botName,
@@ -765,7 +765,7 @@ function main() {
         if (event.channel_type !== 'im') {
             rememberThread(event.thread_ts ?? ts);
             if (senderRole)
-                tagOwner.received(event.channel ?? '', event.thread_ts ?? ts, senderRole === 'owner'); // who asked here (owner-auto-tag.ts)
+                tagOwner.received(event.channel ?? '', event.thread_ts ?? ts, event); // who asked here (owner-auto-tag.ts)
         }
         // A permission verdict is the owner's alone. Neither a guest nor a peer bot (senderRole null) can reach here
         // with one today — the mention gates above rule it out — and this keeps it so even if a gate or the pattern

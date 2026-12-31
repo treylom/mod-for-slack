@@ -58,6 +58,7 @@ interface SlackMessageEvent {
   event_ts?: string;
   thread_ts?: string;
   bot_id?: string;
+  app_id?: string;
   message?: { ts?: string; user?: string; bot_id?: string };
   files?: SlackFile[];
 }
@@ -345,7 +346,7 @@ function main(): void {
   // Slack never holds a drop, and the post's result becomes receipt 1.
   const noMentionWeb = new WebClient(env.SLACK_BOT_TOKEN, { timeout: 3000, retryConfig: { retries: 0 }, rejectRateLimitedCalls: true });
   // Owner tag lookup: on the notice client, never on the one that posts (a 429 there would hold the reply back).
-  const tagOwner = createOwnerTagger({ ownerId: env.ALLOWED_SLACK_USER_ID, on: ownerAutoTag, replies: (a) => noMentionWeb.conversations.replies(a), note: (line) => log('server', line) });
+  const tagOwner = createOwnerTagger({ ownerId: env.ALLOWED_SLACK_USER_ID, guestIds: env.ALLOWED_SLACK_GUEST_IDS, selfId: () => botUserId, on: ownerAutoTag, replies: (a) => noMentionWeb.conversations.replies(a), note: (line) => log('server', line) });
   const noMentionSender = new NoMentionSender({
     selfUserId: () => botUserId,
     botName,
@@ -791,7 +792,7 @@ function main(): void {
     // root so follow-ups inside it pass the target gate without a re-mention.
     if (event.channel_type !== 'im') {
       rememberThread(event.thread_ts ?? ts);
-      if (senderRole) tagOwner.received(event.channel ?? '', event.thread_ts ?? ts, senderRole === 'owner'); // who asked here (owner-auto-tag.ts)
+      if (senderRole) tagOwner.received(event.channel ?? '', event.thread_ts ?? ts, event); // who asked here (owner-auto-tag.ts)
     }
 
     // A permission verdict is the owner's alone. Neither a guest nor a peer bot (senderRole null) can reach here

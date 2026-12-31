@@ -15,11 +15,14 @@ const T = '100.1';
 const TAG = `<@${OWNER}>`;
 const typed = { user: OWNER, text: '이거 확인했어?' };
 const bot = { user: 'U0BOT0001', bot_id: 'B1', text: '네' };
-const guest = { user: 'U0GUEST01', text: '저도 궁금합니다' };
+const SELF = 'U0BOT0009';
+const mate = { user: 'U0GUEST01', text: `<@${SELF}> 저도 궁금합니다` }; // a teammate on the bot's guest list calls it
+const MATE = '<@U0GUEST01>';
+const mine = { user: SELF, bot_id: 'B9', text: '답' };
 async function tagger(messages, over = {}) {
   const { createOwnerTagger } = await load('owner-auto-tag.js');
   const asked = [];
-  const tag = createOwnerTagger({ ownerId: OWNER, on: true, replies: async (a) => { asked.push(a); return { ok: true, messages }; }, ...over });
+  const tag = createOwnerTagger({ ownerId: OWNER, guestIds: 'U0GUEST01, U0GUEST02', selfId: () => SELF, on: true, replies: async (a) => { asked.push(a); return { ok: true, messages }; }, ...over });
   return { asked, received: tag.received, run: (o) => tag({ text: '맞습니다.', channel: 'C1', threadTs: T, isDm: false, isOwnerDm: false, ...o }) };
 }
 const run1 = async (messages, o, over) => (await tagger(messages, over)).run(o);
@@ -39,10 +42,11 @@ test('channel thread the owner wrote in: tagged and shown in the channel', async
   assert.deepEqual(b.asked, [{ channel: 'C1', ts: T, limit: 200 }]);
 });
 
-test('already tagged (either spelling): text kept, shown in the channel, nothing looked up', async () => {
+test('already tagged (either spelling): text kept, shown in the channel; nothing looked up when the text starts with it', async () => {
   const b = await tagger([typed]);
-  for (const text of [`${TAG} 됐습니다`, `끝 <@${OWNER}|이름>`]) assert.deepEqual(await b.run({ text }), { text, channelToo: true });
+  for (const text of [`${TAG} 됐습니다`, `<@${OWNER}|이름> 됐습니다`]) assert.deepEqual(await b.run({ text }), { text, channelToo: true });
   assert.equal(b.asked.length, 0);
+  assert.deepEqual(await b.run({ text: `끝 <@${OWNER}|이름>` }), { text: `끝 <@${OWNER}|이름>`, channelToo: true });
 });
 
 test('a text that only mentions another bot on the way is still for the owner', async () => {
@@ -63,6 +67,7 @@ test('left as it is: a text for somebody else, a top-level post, another person\
   assert.deepEqual(await run1([bot]), asIs());
   assert.deepEqual(await run1([{ ...typed, app_id: 'A1' }, { ...typed, bot_id: 'B2' }]), asIs(), 'an app posting under the owner account is not the owner');
   assert.deepEqual(await run1([typed], {}, { on: false }), asIs());
+  assert.deepEqual(await run1([mate], {}, { on: false }), asIs(), 'the one switch turns the teammate\'s tag off too');
   assert.deepEqual(await run1([], { isDm: true, isOwnerDm: true }, { on: false }), asIs());
 });
 
@@ -75,47 +80,48 @@ test('owner DM: every text is tagged without a lookup, threaded or not, whoever 
   assert.equal(b.asked.length, 0);
 });
 
-test('a thread somebody else wrote in too: left as it is — whoever came first, and also after an answer to the owner', async () => {
-  const asIs = { text: '맞습니다.', channelToo: false };
-  for (const messages of [[typed, guest], [guest, typed], [guest, typed, bot, guest], [guest], [{ user: 'U0GUEST01', subtype: 'file_share' }, typed]]) assert.deepEqual(await run1(messages), asIs);
-  const messages = [typed];
-  const b = await tagger(messages);
-  assert.equal((await b.run()).text, `${TAG} 맞습니다.`);
-  messages.push(bot, guest);
-  assert.deepEqual(await b.run(), asIs, 'the earlier answer is not remembered as «the owner\'s thread»');
-  assert.deepEqual(await b.run({ text: `${TAG} 맡기신 일 끝났습니다` }), { text: `${TAG} 맡기신 일 끝났습니다`, channelToo: true }, 'the session itself names the owner');
+test('a teammate who asks is tagged like the owner, and the owner too in a thread they wrote in', async () => {
+  const says = (text) => ({ text, channelToo: true });
+  assert.deepEqual(await run1([mate]), says(`${MATE} 맞습니다.`));
+  assert.deepEqual(await run1([typed, mate]), says(`${TAG} ${MATE} 맞습니다.`), 'both asked');
+  assert.deepEqual(await run1([typed, mine, mate]), says(`${MATE} ${TAG} 맞습니다.`), 'the teammate asked, the owner follows the thread');
+  assert.deepEqual(await run1([mate, mine, typed]), says(`${TAG} 맞습니다.`), 'the teammate had their answer');
+  assert.deepEqual(await run1([mate, { ...mate, user: 'U0GUEST02' }]), says(`${MATE} <@U0GUEST02> 맞습니다.`), 'several at once');
+  assert.deepEqual(await run1([typed, mate, mine]), says(`${TAG} ${MATE} 맞습니다.`), 'the second post of one answer');
+  assert.deepEqual(await run1([mate], { text: '- 하나' }), says(`${MATE}\n- 하나`));
 });
 
-test('bots and Slackbot in the thread are not «somebody else»', async () => {
-  assert.equal((await run1([typed, bot, { user: 'USLACKBOT' }, { bot_id: 'B9' }])).text, `${TAG} 맞습니다.`);
+test('bots, apps, people not on the list and a teammate not calling this bot do not count as asking', async () => {
+  const nobody = [bot, { user: 'USLACKBOT' }, { bot_id: 'B9' }, { ...mate, user: 'U0OTHER01' }, { ...mate, text: '우리끼리' }, { ...mate, app_id: 'A1' }];
+  assert.deepEqual(await run1(nobody), { text: '맞습니다.', channelToo: false });
+  assert.equal((await run1([typed, ...nobody])).text, `${TAG} 맞습니다.`);
 });
 
-test('a text that starts with somebody else\'s mention and names the owner later is not forced into the channel', async () => {
-  const text = `<@U0GUEST01> 확인했습니다. <@${OWNER}> 님께도 여쭙겠습니다.`;
-  assert.deepEqual(await run1([typed, guest], { text }), { text, channelToo: false });
+test('a text that starts with a mention is not changed; it is shown in the channel when it calls the owner or a teammate', async () => {
+  for (const [text, channelToo] of [[`${MATE} 확인했습니다. ${TAG} 님께도 여쭙겠습니다.`, true], [`<@U0BOT0002> 확인 부탁. ${TAG} 님 일입니다`, false]]) {
+    assert.deepEqual(await run1([typed, mate], { text }), { text, channelToo });
+  }
 });
 
 const failures = [
   ['ratelimited', async () => { throw new Error('ratelimited'); }], ['missing_scope', async () => ({ ok: false, error: 'missing_scope' })], ['timeout', () => new Promise(() => {})],
 ];
-test('a lookup that fails: tagged only when the posts this bridge handed over in that thread are all the owner\'s; a line says which', async () => {
+test('a lookup that fails: the posts this bridge handed over in that thread decide, none = left as it is; a line says which', async () => {
   for (const [why, replies] of failures) {
     const lines = [];
-    const over = { note: (l) => lines.push(l), replies, timeoutMs: 30 };
     const asIs = { text: '맞습니다.', channelToo: false };
-    assert.deepEqual(await run1([], {}, over), asIs, `${why}: nothing known (after a restart)`);
-    const mine = await tagger([], over);
-    mine.received('C1', T, true);
-    assert.deepEqual(await mine.run(), { text: `${TAG} 맞습니다.`, channelToo: true }, `${why}: only the owner asked`);
-    assert.deepEqual(await mine.run({ threadTs: '100.9' }), asIs, `${why}: another thread`);
-    assert.deepEqual(await mine.run({ channel: 'C2' }), asIs, `${why}: another channel`);
-    mine.received('C1', T, false);
-    assert.deepEqual(await mine.run(), asIs, `${why}: the owner and somebody else asked`);
-    const theirs = await tagger([], over);
-    theirs.received('C1', T, false);
-    assert.deepEqual(await theirs.run(), asIs, `${why}: only somebody else asked`);
+    const b = await tagger([], { note: (l) => lines.push(l), replies, timeoutMs: 30 });
+    assert.deepEqual(await b.run(), asIs, `${why}: nothing known (after a restart)`);
+    b.received('C1', T, mate);
+    assert.deepEqual(await b.run(), { text: `${MATE} 맞습니다.`, channelToo: true }, `${why}: a teammate asked`);
+    b.received('C1', T, typed);
+    assert.deepEqual(await b.run(), { text: `${TAG} 맞습니다.`, channelToo: true }, `${why}: then the owner`);
+    b.received('C1', T, mate);
+    assert.deepEqual(await b.run(), { text: `${MATE} ${TAG} 맞습니다.`, channelToo: true }, `${why}: the teammate again`);
+    assert.deepEqual(await b.run({ threadTs: '100.9' }), asIs, `${why}: another thread`);
+    assert.deepEqual(await b.run({ channel: 'C2' }), asIs, `${why}: another channel`);
     assert.equal(lines.length, 6);
-    for (const l of lines) assert.match(l, new RegExp(`not read \\(${why}\\) — (tagged|left as it is)`));
+    for (const l of lines) assert.match(l, new RegExp(`not read \\(${why}\\) — (tagged by|left as it is)`));
   }
 });
 
@@ -128,18 +134,15 @@ test('a lookup that hangs never holds the reply back · a thread that was read l
   assert.equal(lines.length, 1);
 });
 
-test('a long thread is read to its end, every time; reading stops at the first other person', async () => {
+test('a long thread is read to its end, every time', async () => {
   const asked = [];
-  let last = [typed];
+  let last = [mine];
   const replies = async (a) => { asked.push(a.cursor); return a.cursor ? { ok: true, messages: last } : { ok: true, messages: [typed], response_metadata: { next_cursor: 'p2' } }; };
   const b = await tagger([], { replies });
   assert.equal((await b.run()).text, `${TAG} 맞습니다.`);
-  last = [guest];
-  assert.equal((await b.run()).text, '맞습니다.');
+  last = [mine, mate];
+  assert.equal((await b.run()).text, `${MATE} ${TAG} 맞습니다.`);
   assert.deepEqual(asked, [undefined, 'p2', undefined, 'p2']);
-  const first = [];
-  await run1([], {}, { replies: async (a) => { first.push(a.cursor); return { ok: true, messages: [guest], response_metadata: { next_cursor: 'p2' } }; } });
-  assert.deepEqual(first, [undefined]);
 });
 
 test('a mention inside code notifies nobody, so it is not a tag', async () => {
@@ -214,9 +217,9 @@ test('server.js: a reply that is not for the owner is posted as before (pair)', 
 });
 
 test('server.js: the lookup runs on the client that fails at once, never on the one that posts · the owner\'s DM is learned at start and from their DM', () => {
-  assert.match(serverJs, /createOwnerTagger\(\{[^}]*replies: \(a\) => noMentionWeb\.conversations\.replies\(a\)/);
+  assert.match(serverJs, /createOwnerTagger\(\{[^}]*guestIds: env\.ALLOWED_SLACK_GUEST_IDS, selfId: \(\) => botUserId,[^}]*replies: \(a\) => noMentionWeb\.conversations\.replies\(a\)/);
   assert.match(serverJs, /const noMentionWeb = new WebClient\(env\.SLACK_BOT_TOKEN, \{ timeout: 3000, retryConfig: \{ retries: 0 \}, rejectRateLimitedCalls: true \}\)/);
   assert.match(serverJs, /conv\.user === env\.ALLOWED_SLACK_USER_ID\) \{\s*allowedChannels\.add\(conv\.id\);\s*ownerDmChannels\.add\(conv\.id\);/);
   assert.match(serverJs, /event\.channel_type === 'im' && event\.user === env\.ALLOWED_SLACK_USER_ID\)\s*ownerDmChannels\.add\(event\.channel\)/);
-  assert.match(serverJs, /if \(event\.channel_type !== 'im'\) \{\s*rememberThread\(event\.thread_ts \?\? ts\);\s*if \(senderRole\)\s*tagOwner\.received\(event\.channel \?\? '', event\.thread_ts \?\? ts, senderRole === 'owner'\);/, 'only posts of people that passed every gate count');
+  assert.match(serverJs, /if \(event\.channel_type !== 'im'\) \{\s*rememberThread\(event\.thread_ts \?\? ts\);\s*if \(senderRole\)\s*tagOwner\.received\(event\.channel \?\? '', event\.thread_ts \?\? ts, event\);/, 'only posts of people that passed every gate count');
 });
